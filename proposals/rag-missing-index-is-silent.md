@@ -1,6 +1,7 @@
 ---
 slug: rag-missing-index-is-silent
-outcome: open
+outcome: accepted
+reason: "Reproduced at v3.10.2: the hook exits at its index guard before logging, distill-finish skips the rebuild silently, and the preflight says nothing. Built as suggested: the preflight prints one recall: off line naming rag-setup.sh or rag-build.sh by which piece is missing, with the first-build duration note, and distill-finish names the skipped rebuild. Both are informational, not an ACTION or a close blocker. Added: RAG_RECALL_HOOK=0 silences both, so a vault deliberately kept without recall is not told every session. The line goes to the assistant context, not the user banner or status line, which show only what needs action. Shipped in v3.10.3."
 received: 2026-11-30
 ---
 

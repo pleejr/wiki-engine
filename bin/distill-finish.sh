@@ -231,6 +231,10 @@ if [ "$landed" = 1 ] && [ -f "$CANON/.rag/index.jsonl" ]; then
       *) say "recall index rebuilt";;
     esac
   else say "recall index rebuild failed (optional; recall is a derived lens) — run rag-build.sh to see why"; fi
+elif [ "$landed" = 1 ] && [ "${RAG_RECALL_HOOK:-1}" != "0" ]; then
+  # Said, not skipped: a vault with no index has recall off, and a faster close is the
+  # only other trace of it. Informational — recall is optional, so it is never owed.
+  say "recall index not rebuilt — this vault has no index, so recall is off; enable it with rag-setup.sh then rag-build.sh"
 fi
 
 # --- 5. age out the capture buffer --------------------------------------------------------

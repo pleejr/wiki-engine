@@ -4,6 +4,16 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [3.10.3] — 2026-11-30
+
+Patch — a vault with no recall index says so at session start and at distill.
+
+### Fixed
+- **A vault with no `.rag` index had recall off with no signal anywhere** (fail-open). `.rag/` is git-ignored, so a fresh clone starts without an index; `recall-hook.sh` exits at its index guard before it writes its log, `distill-finish.sh` skipped the rebuild without a word, and the banner said nothing, so only `doctor.sh` knew. The session preflight now prints one `recall: off` line naming `rag-setup.sh` (no runtime) or `rag-build.sh` (runtime, no index), with a note that a first build can take tens of minutes on CPU; `distill-finish.sh` prints `recall index not rebuilt` when it skips. Both are informational, never an ACTION or a NOT SAFE TO CLOSE item, because recall is optional. `RAG_RECALL_HOOK=0`, the hook's own off switch, silences both for a vault kept without recall. Proposal: rag-missing-index-is-silent
+
+### Tests
+- A new CI step pins the preflight line in both states, its off switch, and silence for an indexed vault; the distill-finish step adds one check that the skipped rebuild is named. Four of the checks are red against 3.10.2.
+
 ## [3.10.2] — 2026-11-23
 
 Patch — `wire-machine.sh --wire-claude-md` imports the engine router under a `CLAUDE_CONFIG_DIR`.

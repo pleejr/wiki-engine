@@ -807,6 +807,7 @@ jobs:
           chk "direct route: VAULT DONE, rc 0" '[ "$rc" = 0 ] && printf '"'"'%s'"'"' "$out" | grep -q '"'"'^VAULT DONE'"'"''
           chk "direct route: the commit is on origin main" '[ "$(git -C "$T/a.git" log -1 --format=%s main)" = "direct landing" ]'
           chk "direct route: the session worktree is retired" '[ ! -d "$W" ]'
+          chk "no recall index: the skipped rebuild is named, not silent" 'printf "%s" "$out" | grep -q "recall index not rebuilt"'
           chk "age-out: a month file older than the window is deleted" '[ ! -f "$V/raw/sessions/2020-01.md" ]'
           chk "age-out: the current month's file is never deleted" '[ -f "$cur" ]'
 
@@ -2805,6 +2806,34 @@ jobs:
           echo v2.0.0 > "$V/.engine-version"
           out="$(WIKI_PATH="$V" "$E/bin/session-preflight.sh" 2>&1)"
           if ! printf '%s' "$out" | grep -q 'matches'; then ck 0 "CONTROL: a lagging record is not called a match"; else ck 1 "lagging record called a match: $out"; fi
+          exit "$fail"
+
+      - name: A vault with no recall index says so at session start, unless recall is switched off
+        run: |
+          # rag-missing-index-is-silent: a fresh clone has no .rag/ (git-ignored), the recall hook
+          # exits before it can log, distill skips the rebuild without a word, and recall stays off
+          # for days while every surface looks healthy. Pinned: the banner names the missing piece
+          # and the command that supplies it (setup when there is no runtime, build when there is a
+          # runtime but no index), stays quiet when the index exists, and stays quiet under the
+          # documented off switch RAG_RECALL_HOOK=0.
+          T="$RUNNER_TEMP/norecall"; rm -rf "$T"; mkdir -p "$T"
+          E="$GITHUB_WORKSPACE"; V="$T/vault"
+          fail=0; ck() { if [ "$1" -eq 0 ]; then echo "  ok   $2"; else echo "  FAIL $2"; fail=1; fi; }
+          mkdir -p "$T/cfg" "$V"; git -C "$V" init -q
+          export CLAUDE_CONFIG_DIR="$T/cfg"
+          pf() { WIKI_PATH="$V" "$E/bin/session-preflight.sh" 2>&1; }
+          out="$(pf)"
+          if printf '%s' "$out" | grep -q '^recall: off' && printf '%s' "$out" | grep -q 'rag-setup.sh'; then ck 0 "no runtime: the banner says recall is off and names rag-setup.sh"; else ck 1 "no runtime, banner silent: $out"; fi
+          if printf '%s' "$out" | grep -q 'RAG_RECALL_HOOK=0'; then ck 0 "the notice names its off switch"; else ck 1 "no off switch named: $out"; fi
+          mkdir -p "$V/.rag/venv/bin"; : > "$V/.rag/venv/bin/python"; chmod +x "$V/.rag/venv/bin/python"
+          out="$(pf)"
+          if printf '%s' "$out" | grep '^recall:' | grep -q 'rag-build.sh' && ! printf '%s' "$out" | grep '^recall:' | grep -q 'rag-setup.sh'; then ck 0 "runtime but no index: names rag-build.sh, not rag-setup.sh"; else ck 1 "wrong remedy for a missing index: $out"; fi
+          out="$(RAG_RECALL_HOOK=0 pf)"
+          if ! printf '%s' "$out" | grep -q '^recall:'; then ck 0 "RAG_RECALL_HOOK=0 silences the notice"; else ck 1 "notice under RAG_RECALL_HOOK=0: $out"; fi
+          # CONTROL: an indexed vault gets no recall line at all.
+          echo '{}' > "$V/.rag/index.jsonl"
+          out="$(pf)"
+          if ! printf '%s' "$out" | grep -q '^recall:'; then ck 0 "CONTROL: an indexed vault is not flagged"; else ck 1 "indexed vault flagged: $out"; fi
           exit "$fail"
 
       - name: The update remedy names the marketplace that actually gates this machine

@@ -85,6 +85,18 @@ elif [ -n "$req_ver" ] && [ "$req_ver" != "$run_ver" ]; then
   fi
 fi
 
+# recall — a vault with no index has recall off, and nothing else says so: the hook exits
+# before it can log, and distill skips the rebuild. .rag/ is git-ignored, so every fresh
+# clone starts here. One informational line, never an ACTION (recall is optional);
+# RAG_RECALL_HOOK=0, the hook's own off switch, silences it for a vault kept without recall.
+if [ -n "$WIKI" ] && [ -d "$WIKI" ] && [ "${RAG_RECALL_HOOK:-1}" != "0" ] && [ ! -f "$WIKI/.rag/index.jsonl" ]; then
+  if [ -x "$WIKI/.rag/venv/bin/python" ]; then
+    echo "recall: off — the runtime is provisioned but the vault has no index; build it: $SCRIPT_DIR/rag-build.sh --wiki \"$WIKI\" (a first build can take tens of minutes on CPU — run it in the background). RAG_RECALL_HOOK=0 silences this"
+  else
+    echo "recall: off — the vault has no .rag runtime or index; enable it: $SCRIPT_DIR/rag-setup.sh --wiki \"$WIKI\" && $SCRIPT_DIR/rag-build.sh --wiki \"$WIKI\" (a first build can take tens of minutes on CPU — run it in the background). RAG_RECALL_HOOK=0 silences this"
+  fi
+fi
+
 # The "newer release on the remote" lookup lived here until 2.5.0. It now belongs to the
 # standalone plugin-updates plugin, which checks EVERY installed plugin against its
 # marketplace, not only this one, and needs no engine. The engine keeps what only it can
