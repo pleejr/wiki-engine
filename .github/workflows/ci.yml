@@ -3686,8 +3686,9 @@ jobs:
           # name git refuses, and every `git fetch` failed with `bad object`. ensure now marks the git
           # dir and the worktree root with the File Provider ignore attribute, removes copies that hold
           # no data git lacks, keeps and names the rest; the preflight reports without changing anything.
-          # Shims stand in for macOS on the Linux runner, as in the .rag step above.
-          set -uo pipefail
+          # Shims stand in for macOS on the Linux runner, as in the .rag step above. `+e`: the
+          # precondition captures a fetch that is meant to fail.
+          set +e -uo pipefail
           E="$PWD"; T="$(cd "$RUNNER_TEMP" && pwd -P)/gitsync"; rm -rf "$T"; mkdir -p "$T"
           fail=0; chk() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
           mkdir -p "$T/mac"; LOG="$T/mac/xattr.log"; : > "$LOG"
