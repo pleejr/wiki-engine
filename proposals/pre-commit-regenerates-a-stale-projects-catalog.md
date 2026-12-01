@@ -1,6 +1,7 @@
 ---
 slug: pre-commit-regenerates-a-stale-projects-catalog
-outcome: open
+outcome: accepted
+reason: "Reproduced at v3.10.3: lint.sh --staged, run by the vault pre-commit, fails check 5 on a staged project page with no regeneration and on a hand-edited catalog line. Built as Option A, with the regeneration placed in lint.sh --staged rather than the hook, because adoption never overwrites an existing pre-commit and every existing hook already passes --staged, so consumers receive it with no edit. The block is generated from the STAGED project pages and STAGED index.md and written with update-index, so an unstaged project edit cannot reach the committed catalog and an unstaged index.md hunk is never staged; the working tree block is regenerated to match. All four acceptance criteria are covered in CI, including a real commit through the hook. Sibling swept and deliberately not repaired: the skills catalog, whose input is the engine release, because a hook behind a lagging plugin pointer would commit the previous release's catalog. Shipped in v3.11.0."
 received: 2026-12-01
 ---
 

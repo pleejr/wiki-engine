@@ -3,6 +3,8 @@
 # aggregates the result, so `distill` (or a pre-commit) can call one command:
 #   lint.sh [--wiki DIR] [--strict] [--changed REF | --staged]
 #     --changed/--staged lint only what changed (see the scope block); default: whole vault
+#     --staged is the pre-commit mode: it first regenerates a stale projects catalog into
+#     the staged index.md, from the staged project pages (see repair_projects_catalog)
 #   1. memory notes         — lint-memory.sh (frontmatter, type, >=2 wikilinks, drift)
 #   2. frontmatter props     — wikilink-valued properties must be a quoted YAML block
 #                              list; catches Obsidian's "invalid properties"
@@ -103,6 +105,47 @@ WIKI="$(resolve_wiki_root "$WIKI")" || exit 1
 PAGES=()
 while IFS= read -r p; do PAGES+=("$p"); done < <(vault_pages "$WIKI")
 [ "${#PAGES[@]}" -gt 0 ] || { echo "error: no pages under $WIKI" >&2; exit 1; }
+
+# --- --staged: repair a stale projects catalog in the commit rather than refuse it -----
+# The catalog is a pure function of projects/*.md frontmatter, so a stale one has exactly
+# one correct fix, and refusing the commit only made the agent rediscover it: a consumer
+# recorded the refusal ten times in two weeks across five skills, past a memory note naming
+# the rule. --staged is the pre-commit mode (the vault hook passes it), so it regenerates.
+#
+# Generated from the STAGED pages and the STAGED index.md, never the working tree: an
+# unstaged project edit must not reach the committed catalog, and an unstaged hunk elsewhere
+# in index.md must not be swept into the commit. The result is written to the index with
+# update-index, which honours the GIT_INDEX_FILE git commit hands its hooks; index.md is the
+# only path ever touched. The working tree's catalog block is regenerated too, so the commit
+# does not leave index.md showing as modified back to the stale lines.
+#
+# Projects only. The skills catalog's input is the ENGINE release, and the hook can run a
+# lagging one (see the pre-commit skew NOTE) — regenerating it there would commit the
+# previous release's catalog. That one keeps refusing.
+# gen-projects-index.sh --check (and lint.sh without --staged) still only report.
+repair_projects_catalog() {
+  local mode blob tmp p
+  [ -d "$WIKI/projects" ] || return 0
+  mode="$(git -C "$WIKI" ls-files -s -- index.md 2>/dev/null | awk '{print $1; exit}')"
+  [ -n "$mode" ] || return 0   # index.md not tracked: nothing to repair, check 5 reports
+  tmp="$(mktemp -d)" || return 0
+  mkdir -p "$tmp/projects"
+  git -C "$WIKI" show :index.md > "$tmp/index.md" 2>/dev/null || { rm -rf "$tmp"; return 0; }
+  while IFS= read -r p; do
+    git -C "$WIKI" show ":$p" > "$tmp/$p" 2>/dev/null || true
+  done < <(git -C "$WIKI" ls-files --cached -- 'projects/*.md' 2>/dev/null | grep -E '^projects/[^/]+\.md$')
+  if "$SCRIPT_DIR/gen-projects-index.sh" --check --wiki "$tmp" >/dev/null 2>&1; then
+    rm -rf "$tmp"; return 0
+  fi
+  if "$SCRIPT_DIR/gen-projects-index.sh" --wiki "$tmp" >/dev/null 2>&1 \
+     && blob="$(git -C "$WIKI" hash-object -w --path=index.md "$tmp/index.md")" \
+     && git -C "$WIKI" update-index --cacheinfo "$mode,$blob,index.md"; then
+    "$SCRIPT_DIR/gen-projects-index.sh" --wiki "$WIKI" >/dev/null 2>&1 || true
+    echo "staged: regenerated the projects catalog in index.md from the staged project pages"
+  fi
+  rm -rf "$tmp"
+}
+[ "$STAGED" = 1 ] && repair_projects_catalog
 
 # --- scope: --changed REF / --staged lint only what the change touched -----------------
 # Per-file checks look at the changed pages only; a sub-linter runs when any of its inputs

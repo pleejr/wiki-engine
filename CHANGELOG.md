@@ -4,6 +4,16 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [3.11.0] — 2026-12-01
+
+Minor — the pre-commit gate regenerates a stale projects catalog instead of refusing the commit.
+
+### Changed
+- **`lint.sh --staged` repairs a stale `index.md` Projects catalog rather than failing check 5** (fail-closed). The catalog is a pure function of `projects/*.md` frontmatter, yet a commit that changed a project page without regenerating, or hand-edited a catalog line, was refused with `drift: … projects catalog is stale`, and the fix was always the same three mechanical steps; one consumer recorded the refusal ten times in two weeks across five skills, past a memory note naming the rule. `--staged`, the mode the vault `pre-commit` passes, now regenerates the block from the **staged** project pages and the **staged** `index.md`, writes it to the index with `update-index` (so it honours the `GIT_INDEX_FILE` git hands its hooks), regenerates the working tree's block to match, and prints one line saying so. An unstaged project edit never reaches the committed catalog, an unstaged hunk elsewhere in `index.md` is never staged, and no path other than `index.md` is touched. Existing hooks need no edit: they already pass `--staged`. The **skills** catalog keeps refusing — its input is the engine release, and a hook behind a lagging plugin pointer would commit the previous release's catalog. `gen-projects-index.sh --check` and `lint.sh` without `--staged` still only report, so CI is unchanged. Proposal: pre-commit-regenerates-a-stale-projects-catalog
+
+### Tests
+- A new CI step stages a project page without regenerating, hand-edits a catalog line beside an unstaged `index.md` hunk and an unstaged project page, and makes a real commit through the scaffolded `pre-commit`; it asserts the staged catalog is correct, the unstaged work stays unstaged, nothing but `index.md` is staged, `--check` still exits 1, and the whole-vault lint still refuses. Eight of its checks are red against 3.10.3.
+
 ## [3.10.3] — 2026-11-30
 
 Patch — a vault with no recall index says so at session start and at distill.

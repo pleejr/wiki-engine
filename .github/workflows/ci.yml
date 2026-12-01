@@ -1123,6 +1123,56 @@ jobs:
           chk "--staged lints the staged set only" '[ "$rc" = 0 ] && printf "%s" "$out" | grep -q "^scope: 1 changed path(s) staged"'
           exit "$fail"
 
+      - name: lint.sh --staged regenerates a stale projects catalog from the staged pages
+        run: |
+          # Proposal: pre-commit-regenerates-a-stale-projects-catalog. The pre-commit mode repairs the
+          # catalog instead of refusing — from STAGED content only, touching nothing but index.md —
+          # while --check and the whole-vault lint keep reporting. Red against 3.10.3 on eight checks.
+          set -uo pipefail
+          E="$GITHUB_WORKSPACE"; fail=0; chk() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
+          T="$(cd "$RUNNER_TEMP" && pwd -P)/catalog"; rm -rf "$T"; mkdir -p "$T"; export GIT_CONFIG_GLOBAL="$T/gitconfig"; git config --global user.email ci@example.invalid; git config --global user.name CI; git config --global init.defaultBranch main
+          export CLAUDE_SETTINGS="$T/settings.json" WIKI_ENGINE="$E" WIKI_WORKTREE=0
+          L="$E/bin/lint.sh"; G="$E/bin/gen-projects-index.sh"
+          V="$T/v"; "$E/bin/new-wiki.sh" --path "$V" --boundary personal --email ci@example.invalid --git-name CI --no-rag >/dev/null 2>&1
+          mkdir -p "$V/projects"
+          pg() { printf -- '---\ntitle: %s\nboundary: personal\nstatus: %s\nsummary: %s\n---\n\n# %s\n' "$1" "$2" "$3" "$1" > "$V/projects/$1.md"; }
+          pg alpha active "Alpha thing"; "$G" --wiki "$V" >/dev/null; git -C "$V" add -A; git -C "$V" commit -qm base --no-verify
+          chk "fixture: base catalog is current" '"$G" --wiki "$V" --check >/dev/null 2>&1'
+          # 1. stage a new project page without regenerating
+          pg beta planned "Beta thing"; git -C "$V" add projects/beta.md
+          chk "precondition: the staged catalog is stale" '! "$G" --wiki "$V" --check >/dev/null 2>&1'
+          rc=0; out="$("$L" --wiki "$V" --staged 2>&1)" || rc=$?
+          chk "--staged repairs a stale catalog and passes" '[ "$rc" = 0 ]'
+          chk "...says it did" 'grep -q "regenerated the projects catalog" <<<"$out"'
+          chk "...staged index.md carries the new line" 'git -C "$V" show :index.md | grep -qF -- "- [[beta]] — Beta thing"'
+          chk "...working tree index.md matches the staged one" '[ -z "$(git -C "$V" diff -- index.md)" ]'
+          git -C "$V" commit -qm beta --no-verify
+          # 2. hand edit of a catalog line + an unstaged non-catalog hunk in index.md, and an UNSTAGED project change
+          sed -i.bak 's/— Alpha thing/— Hand edited/' "$V/index.md"; rm -f "$V/index.md.bak"; git -C "$V" add index.md
+          printf '\nunstaged tail\n' >> "$V/index.md"
+          pg gamma active "Unstaged gamma"
+          rc=0; out="$("$L" --wiki "$V" --staged 2>&1)" || rc=$?
+          chk "a hand-edited catalog line is replaced, not committed" '[ "$rc" = 0 ] && git -C "$V" show :index.md | grep -qF -- "- [[alpha]] — Alpha thing" && ! git -C "$V" show :index.md | grep -q "Hand edited"'
+          chk "...the unstaged hunk is not staged" '! git -C "$V" show :index.md | grep -q "unstaged tail"'
+          chk "...and survives in the working tree" 'grep -q "unstaged tail" "$V/index.md"'
+          chk "...an unstaged project page does not enter the staged catalog" '! git -C "$V" show :index.md | grep -q gamma'
+          chk "no path other than index.md is staged" '[ -z "$(git -C "$V" diff --cached --name-only | grep -vx index.md)" ]'
+          git -C "$V" commit -qm fix --no-verify >/dev/null 2>&1 || true; rm -f "$V/projects/gamma.md"; git -C "$V" checkout -q -- index.md
+          # 3. a real commit through the vault's pre-commit hook
+          pg delta active "Delta thing"; git -C "$V" add projects/delta.md
+          rc=0; ( cd "$V" && git commit -qm delta ) >"$T/hook.out" 2>&1 || rc=$?
+          chk "a real commit through pre-commit lands" '[ "$rc" = 0 ]' || cat "$T/hook.out"
+          chk "...with a correct catalog in HEAD" 'git -C "$V" show HEAD:index.md | grep -qF -- "- [[delta]] — Delta thing"'
+          chk "...and a clean tree after" '[ -z "$(git -C "$V" status --porcelain)" ]'
+          # 4. --check is unchanged: still exits 1 on drift, writes nothing
+          pg eps active "Eps"; before="$(cat "$V/index.md")"
+          rc=0; "$G" --wiki "$V" --check >/dev/null 2>&1 || rc=$?
+          chk "gen --check still exits 1 on drift and writes nothing" '[ "$rc" = 1 ] && [ "$before" = "$(cat "$V/index.md")" ]'
+          # 5. CONTROL: the whole-vault lint (no --staged) still refuses, and mutates nothing
+          rc=0; "$L" --wiki "$V" >/dev/null 2>&1 || rc=$?
+          chk "control: plain lint.sh still refuses a stale catalog" '[ "$rc" != 0 ] && [ "$before" = "$(cat "$V/index.md")" ] && [ -z "$(git -C "$V" diff --cached --name-only)" ]'
+          exit "$fail"
+
       - name: procedure keys are validated and counted
         run: |
           # procedure: keys — lint-memory rejects a malformed or non-verb key, accepts a good one,
