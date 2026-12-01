@@ -1,6 +1,7 @@
 ---
 slug: rag-dir-synced-by-cloud-file-provider
-outcome: open
+outcome: partially-accepted
+reason: "Mechanism reproduced on a v3.11.0 macOS machine with Desktop & Documents sync on: brctl status lists paths under the vault's .rag and .worktrees (no conflict copy present at the time, so the copy itself was not reproduced). ACCEPTED: the ignore xattr on .rag, set in rag-setup.sh before the venv lands and in every rag-build.sh, so already-provisioned vaults are covered at their next distill; and removal of conflict copies, narrowed to rag-build's own outputs (index N.jsonl, vectors N.npz, N digits) so no other file in .rag is touched. DECLINED for .worktrees: a session worktree holds uncommitted, non-derived work, and for a vault under a synced folder the sync may be its only off-machine copy until it integrates; the derived-state argument does not apply. DECLINED: the synced-location warning, since the exclusion is automatic and a warning would ask the user to do what the tool already did. Not confirmed here that the attribute stops future conflict copies; it is the attribute iCloud Drive and Dropbox's File Provider honour, and failure leaves the prior cost, never a break. Shipped in v3.12.0."
 received: 2026-12-01
 ---
 

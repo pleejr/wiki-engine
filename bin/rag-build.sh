@@ -50,6 +50,8 @@ fi
 
 # shellcheck source=bin/lock-lib.sh
 . "$SCRIPT_DIR/lock-lib.sh" || { echo "error: missing lock-lib.sh — broken engine checkout" >&2; exit 1; }
+# shellcheck source=bin/sync-exclude-lib.sh
+. "$SCRIPT_DIR/sync-exclude-lib.sh" || { echo "error: missing sync-exclude-lib.sh — broken engine checkout" >&2; exit 1; }
 
 # build_once — one full index pass. Reads FORCE at call time.
 build_once() {
@@ -277,6 +279,13 @@ if ! take_lock; then
   fi
 fi
 trap 'rm -rf "$LOCK"' EXIT
+
+# Derived state never goes to a cloud sync provider (sync-exclude-lib.sh). Here and not only
+# in rag-setup.sh, because a vault provisioned before this existed is never set up again —
+# but distill-finish rebuilds it every session. Conflict copies are swept under the lock, so
+# no concurrent build's temp file can be mistaken for one.
+exclude_from_cloud_sync "$RAGDIR"
+remove_rag_conflict_copies "$RAGDIR"
 
 passes=0
 while :; do
