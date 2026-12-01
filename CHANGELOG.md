@@ -4,6 +4,16 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [3.12.0] — 2026-12-01
+
+Minor — the recall index is kept out of cloud file sync on macOS.
+
+### Changed
+- **A vault under a synced macOS folder uploaded its derived `.rag/` and collected full-size conflict copies** (fail-closed for recall; disk and cloud-quota growth). With iCloud "Desktop & Documents" on, a vault cloned under `~/Documents` had its git-ignored index (~100 MB), vectors sidecar and venv synced, and a full rebuild left `index 2.jsonl` beside the live file — the provider's conflict-copy name. Recall stayed correct because it reads only `index.jsonl`. `rag-setup.sh` and every `rag-build.sh` now set the File Provider attribute `com.apple.fileprovider.ignore#P` = 1 on `.rag/` (macOS only, idempotent, best-effort), and `rag-build.sh` removes conflict copies of its own outputs — `index N.jsonl` and `vectors N.npz`, N digits only — naming each. It runs in `rag-build.sh`, not only setup, so a vault provisioned earlier is covered by its next distill. The attribute is honoured by iCloud Drive and Dropbox's File Provider build but undocumented by Apple; if a release stops honouring it, the cost returns and nothing breaks. Excluding an already-synced `.rag/` may remove it from iCloud and so from other Macs syncing the same folder; it is rebuildable there with `rag-build.sh`. `.worktrees/` is **not** excluded: it holds uncommitted work, for which the sync may be the only off-machine copy. Proposal: rag-dir-synced-by-cloud-file-provider
+
+### Tests
+- A new CI step shims `uname` and `xattr` on the Linux runner and asserts the attribute on `.rag`, removal of `index 2.jsonl` / `vectors 12.npz` with a named line, four kept near-misses, no rewrite when already set, and no `xattr` call off macOS. Three checks are red against 3.11.0.
+
 ## [3.11.0] — 2026-12-01
 
 Minor — the pre-commit gate regenerates a stale projects catalog instead of refusing the commit.

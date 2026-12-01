@@ -93,6 +93,9 @@ EOF
 }
 
 mkdir -p "$WIKI/.rag"
+# Before the venv lands in it: a synced folder would otherwise start uploading it at once.
+# shellcheck source=bin/sync-exclude-lib.sh
+. "$SCRIPT_DIR/sync-exclude-lib.sh" && exclude_from_cloud_sync "$WIKI/.rag"
 [ "$FORCE" -eq 1 ] && rm -rf "$VENV"
 if [ ! -x "$VENV/bin/python" ]; then
   # The RAG_PIP_PKG override (e.g. model2vec) runs on any Python — use python3 as-is.
