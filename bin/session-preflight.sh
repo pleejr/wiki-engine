@@ -97,6 +97,22 @@ if [ -n "$WIKI" ] && [ -d "$WIKI" ] && [ "${RAG_RECALL_HOOK:-1}" != "0" ] && [ !
   fi
 fi
 
+# cloud sync — conflict copies a File Provider wrote inside the vault's git dir or session
+# worktrees. Reported only: this hook changes nothing; `vault-worktree.sh ensure` and
+# distill-finish.sh exclude the folders and sweep the copies. One under refs/ fails every
+# `git fetch` in the vault, so it is an ACTION, not a note.
+if [ -n "$WIKI" ] && [ -d "$WIKI" ] && . "$SCRIPT_DIR/sync-exclude-lib.sh" 2>/dev/null; then
+  gcc="$(sweep_git_conflict_copies "$WIKI" --report)"
+  wcc="$(report_worktree_conflict_copies "$WIKI/.worktrees")"
+  if [ -n "$gcc$wcc" ]; then
+    echo "cloud sync: ⚠ $(printf '%s\n' "$gcc" | grep -c .) conflict cop(ies) in the vault's .git$( [ -n "$wcc" ] && printf ' and %s worktree(s) with copies' "$(printf '%s\n' "$wcc" | grep -c .)")"
+    action="${action}- cloud sync: a File Provider is syncing the vault's git state and wrote conflict copies. Run \`$SCRIPT_DIR/vault-worktree.sh ensure\` (it excludes .git and .worktrees from sync and removes the copies git does not need), then report what it kept:
+$(printf '%s\n' "$gcc" "$wcc" | grep . | head -12 | sed 's/^/    /')
+"
+    summary="${summary:+$summary · }sync conflict copies"
+  fi
+fi
+
 # The "newer release on the remote" lookup lived here until 2.5.0. It now belongs to the
 # standalone plugin-updates plugin, which checks EVERY installed plugin against its
 # marketplace, not only this one, and needs no engine. The engine keeps what only it can

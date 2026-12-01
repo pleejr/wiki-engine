@@ -1,6 +1,7 @@
 ---
 slug: worktree-and-git-dir-synced-by-cloud-file-provider
-outcome: open
+outcome: accepted
+reason: "Reproduced live on the consuming vault at 3.12.0 under iCloud Desktop & Documents: git fetch failed with 'fatal: bad object refs/heads/wt/<session> 2'; 9 copies under .git (index 2..7, the ref, two reflogs) and 327 across one session worktree. ACCEPTED: the ignore attribute on the shared git dir and the worktree root, set by vault-worktree.sh ensure and distill-finish.sh (the operator chose exclusion over a warning, reversing 3.12.0's decision to leave .worktrees synced: a provider corrupting the repository is worse than no off-machine copy); and a sweep of conflict copies in .git before every fetch, removing only copies holding no data git lacks (index/admin files, symbolic or reachable ref copies) and keeping and naming the rest with a recovery command. ACCEPTED in report-only form: the session preflight names copies in .git and in each worktree as an action and changes nothing, since a hook does not mutate. DECLINED: deleting worktree-tree copies, which can collide with the user's real file names; they are counted, only beside their original. Shipped in v3.13.0."
 received: 2026-12-01
 ---
 

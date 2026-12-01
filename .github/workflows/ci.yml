@@ -3679,6 +3679,52 @@ jobs:
           chk "control: off macOS xattr is never called" '[ ! -s "$T/lin/xattr.log" ]'
           exit "$fail"
 
+      - name: vault-worktree keeps .git and .worktrees out of cloud file sync and sweeps its conflict copies
+        run: |
+          # Proposal: worktree-and-git-dir-synced-by-cloud-file-provider. A vault under a synced macOS
+          # folder collected `<name> 2` conflict copies inside its git dir; one under refs/ is a ref
+          # name git refuses, and every `git fetch` failed with `bad object`. ensure now marks the git
+          # dir and the worktree root with the File Provider ignore attribute, removes copies that hold
+          # no data git lacks, keeps and names the rest; the preflight reports without changing anything.
+          # Shims stand in for macOS on the Linux runner, as in the .rag step above. `+e`: the
+          # precondition captures a fetch that is meant to fail.
+          set +e -uo pipefail
+          E="$PWD"; T="$(cd "$RUNNER_TEMP" && pwd -P)/gitsync"; rm -rf "$T"; mkdir -p "$T"
+          fail=0; chk() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
+          mkdir -p "$T/mac"; LOG="$T/mac/xattr.log"; : > "$LOG"
+          printf '#!/bin/sh\necho Darwin\n' > "$T/mac/uname"
+          printf '#!/bin/sh\necho "$*" >> "%s"\nif [ "$1" = -p ]; then grep -q "^-w .* 1 $3\\$" "%s" && { echo 1; exit 0; }; exit 1; fi\nexit 0\n' "$LOG" "$LOG" > "$T/mac/xattr"
+          chmod +x "$T/mac/uname" "$T/mac/xattr"
+          git init -q --bare -b main "$T/origin.git"
+          V="$T/v"; git init -q -b main "$V"; git -C "$V" config user.email t@t; git -C "$V" config user.name t
+          printf -- '---\nboundary: personal\n---\n# v\n' > "$V/CLAUDE.md"; git -C "$V" add CLAUDE.md; git -C "$V" commit -qm init
+          git -C "$V" remote add origin "$T/origin.git"; git -C "$V" push -q -u origin main
+          sha="$(git -C "$V" rev-parse HEAD)"; G="$V/.git"
+          mkdir -p "$G/refs/heads/wt" "$G/logs/refs/heads/wt"
+          printf '%s\n' "$sha" > "$G/refs/heads/wt/s1 2"
+          cp "$G/index" "$G/index 2"; printf 'ref: refs/heads/main\n' > "$G/HEAD 3"
+          printf 'x\n' > "$G/logs/refs/heads/wt/s1 2"
+          out="$(git -C "$V" fetch origin 2>&1)"; rc=$?
+          chk "precondition: a ref conflict copy fails git fetch" '[ "$rc" != 0 ] && grep -qF "bad object refs/heads/wt/s1 2" <<<"$out"'
+          pre="$(PATH="$T/mac:$PATH" WIKI_PATH="$V" "$E/bin/session-preflight.sh" 2>&1)"
+          chk "preflight names the ref copy as an action" 'grep -qF "cloud sync:" <<<"$pre" && grep -qF ".git/refs/heads/wt/s1 2" <<<"$pre"'
+          chk "...and changes nothing" '[ -e "$G/refs/heads/wt/s1 2" ] && [ -e "$G/index 2" ] && [ ! -s "$LOG" ]'
+          err="$(cd "$V" && PATH="$T/mac:$PATH" WIKI_PATH="$V" WIKI_WT_SESSION=s2 "$E/bin/vault-worktree.sh" ensure 2>&1 >/dev/null)"
+          chk "ensure excludes the git dir from sync" 'grep -qxF -- "-w com.apple.fileprovider.ignore#P 1 $G" "$LOG"'
+          chk "ensure excludes .worktrees from sync" 'grep -qxF -- "-w com.apple.fileprovider.ignore#P 1 $V/.worktrees" "$LOG"'
+          chk "reachable ref, index and symbolic HEAD copies are removed and named" '[ ! -e "$G/refs/heads/wt/s1 2" ] && [ ! -e "$G/index 2" ] && [ ! -e "$G/HEAD 3" ] && grep -qF "removed cloud-sync conflict copy .git/refs/heads/wt/s1 2" <<<"$err"'
+          chk "a reflog copy is kept and named" '[ -e "$G/logs/refs/heads/wt/s1 2" ] && grep -qF "kept cloud-sync conflict copy .git/logs/refs/heads/wt/s1 2" <<<"$err"'
+          chk "git fetch works again" 'git -C "$V" fetch -q origin'
+          lone="$(git -C "$V" commit-tree -m lone "$(git -C "$V" rev-parse HEAD^{tree})")"
+          printf '%s\n' "$lone" > "$G/refs/heads/wt/s3 2"; printf x > "$G/refs/heads/wt/s3 2b"
+          err="$(cd "$V" && PATH="$T/mac:$PATH" WIKI_PATH="$V" WIKI_WT_SESSION=s2 "$E/bin/vault-worktree.sh" ensure 2>&1 >/dev/null)"
+          chk "a ref copy naming an unreachable commit is kept, with its recovery" '[ -e "$G/refs/heads/wt/s3 2" ] && grep -qF "rescued-" <<<"$err" && grep -qF "$lone" <<<"$err"'
+          chk "near-miss: a non-digit suffix is never touched" '[ -e "$G/refs/heads/wt/s3 2b" ]'
+          W="$V/.worktrees/s2"; printf y > "$W/CLAUDE 2.md"; printf y > "$W/Chapter 2.md"
+          pre="$(PATH="$T/mac:$PATH" WIKI_PATH="$V" "$E/bin/session-preflight.sh" 2>&1)"
+          chk "preflight counts worktree copies that have a sibling original, not lone names" 'grep -qF "holds 1 cloud-sync conflict copies" <<<"$pre"'
+          exit "$fail"
+
       - name: rag-build skips dot-directories and re-chunks when the chunker bumps
         run: |
           # TWO defects, one step, because both are about the index describing a tree it

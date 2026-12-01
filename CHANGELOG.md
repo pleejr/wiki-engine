@@ -4,6 +4,16 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [3.13.0] — 2026-12-01
+
+Minor — the vault's git dir and session worktrees are kept out of cloud file sync on macOS.
+
+### Changed
+- **A vault under a synced macOS folder collected conflict copies inside `.git` and the session worktrees, and one copied ref broke `git fetch`** (fail-closed for git; a data-loss risk for a later `git add -A`). With iCloud "Desktop & Documents" on, the provider wrote `<name> 2` copies of `.git/index`, worktree admin files and `refs/heads/wt/<session>`, the last a ref name git refuses, so every fetch in the vault failed with `fatal: bad object refs/heads/wt/<session> 2`; a recreated session worktree held a copy of every tracked file. `vault-worktree.sh ensure` and `distill-finish.sh` now set the File Provider attribute `com.apple.fileprovider.ignore#P` = 1 on the shared git dir and the worktree root, and sweep conflict copies (`<name> N`, N digits) from the git dir before they fetch. A copy is removed only when it holds no data git lacks: `index`, `gitdir`, `commondir`, `COMMIT_EDITMSG` and `FETCH_HEAD` copies, and ref or `HEAD` copies that are symbolic or name a commit a valid ref already contains. Every other copy is kept and named, with `git branch rescued-<epoch> <sha>` for a ref naming an unreachable commit; `distill-finish.sh` owes it. The session preflight reports copies in `.git` and in each worktree (a copy counts there only beside its original) as an action and changes nothing. **This reverses 3.12.0's decision to leave `.worktrees/` synced**: a provider that corrupts the repository is worse than no off-machine copy, and the remote is that copy once a session lands. Excluding a folder that was already synced may remove it from iCloud, and so from another Mac syncing the same folder. Proposal: worktree-and-git-dir-synced-by-cloud-file-provider
+
+### Tests
+- A new CI step builds a vault with copied refs, index and reflog files, shims macOS on the Linux runner, and asserts: the precondition that fetch fails; the preflight reports and changes nothing; `ensure` marks `.git` and `.worktrees`, removes the inert copies with a named line, keeps the reflog copy and an unreachable-ref copy with its recovery, leaves a non-digit near-miss alone, and fetch works again; worktree copies count only beside their original. Eight checks are red against 3.12.0.
+
 ## [3.12.0] — 2026-12-01
 
 Minor — the recall index is kept out of cloud file sync on macOS.

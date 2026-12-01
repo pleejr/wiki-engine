@@ -42,6 +42,8 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/lock-lib.sh" || { echo "distill-finish: cannot load $SCRIPT_DIR/lock-lib.sh" >&2; exit 2; }
+# shellcheck source=bin/sync-exclude-lib.sh
+. "$SCRIPT_DIR/sync-exclude-lib.sh" || { echo "distill-finish: cannot load $SCRIPT_DIR/sync-exclude-lib.sh" >&2; exit 2; }
 REPOS=() WINDOW_DAYS=60 PUSH=1 WORK_ARG=""
 START_P="$(pwd -P 2>/dev/null || echo "$PWD")"   # the caller's cwd, read while it exists
 while [ $# -gt 0 ]; do
@@ -124,6 +126,13 @@ rm -f "${TMPDIR:-/tmp}/distill-finish-lint.$$"
 say "lint passed"
 
 # --- 3. land ----------------------------------------------------------------------------
+# A cloud-sync conflict copy under .git/refs fails this fetch, silently here, and the land
+# below then measures against a stale origin. Exclude and sweep first (sync-exclude-lib.sh);
+# a copy the sweep must keep is owed, not ignored.
+protect_git_from_cloud_sync "$CANON"
+if ! sweep_git_conflict_copies "$CANON"; then
+  owe "cloud-sync conflict copies remain in $CANON/.git — see the lines above"
+fi
 git -C "$CANON" fetch -q origin 2>/dev/null || true
 # New means on this branch and in neither canonical <main> nor origin/<main>. Either can be
 # the stale one: canonical <main> sits behind after a merge not pulled here, while the branch
