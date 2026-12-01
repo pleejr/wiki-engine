@@ -77,6 +77,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=bin/lease-lib.sh
 . "$SCRIPT_DIR/lease-lib.sh" || { log "vault-worktree: cannot load $SCRIPT_DIR/lease-lib.sh"; exit 2; }
 . "$SCRIPT_DIR/lock-lib.sh" || { log "vault-worktree: cannot load $SCRIPT_DIR/lock-lib.sh"; exit 2; }
+# shellcheck source=bin/sync-exclude-lib.sh
+. "$SCRIPT_DIR/sync-exclude-lib.sh" || { log "vault-worktree: cannot load $SCRIPT_DIR/sync-exclude-lib.sh"; exit 2; }
 lease_lib_init "$WIKI"
 WT_ROOT="$LEASE_WT_ROOT"
 EXCLUDE="$WIKI/.git/info/exclude"
@@ -326,6 +328,11 @@ retire_worktree() {
 case "$CMD" in
   ensure)
     if [ "${WIKI_WORKTREE:-1}" = "0" ]; then printf '%s\n' "$WIKI"; exit 0; fi
+    # Keep the git dir and session worktrees out of cloud file sync, and clear the conflict
+    # copies a provider already wrote — one under refs/ fails every fetch below
+    # (sync-exclude-lib.sh). On stderr: stdout is the worktree path callers capture.
+    protect_git_from_cloud_sync "$WIKI" "$WT_ROOT"
+    sweep_git_conflict_copies "$WIKI" >&2 || true
     # Already operating inside a worktree of this vault? Reuse it (idempotent).
     if same_repo_worktree "$PWD"; then git -C "$PWD" rev-parse --show-toplevel; exit 0; fi
     slug="${WIKI_WT_SESSION:-${CLAUDE_CODE_SESSION_ID:-$(date +%Y%m%d-%H%M%S)-$$}}"
@@ -348,6 +355,7 @@ case "$CMD" in
     fi
     exclude_default_root
     mkdir -p "$WT_ROOT" || { log "vault-worktree: cannot create $WT_ROOT; using $WIKI"; printf '%s\n' "$WIKI"; exit 1; }
+    exclude_from_cloud_sync "$WT_ROOT"   # first creation: the call above found no directory to mark
 
     # ORPHANED DIRECTORY RECOVERY. If the path exists but git does not list it as a
     # worktree, a previous removal left the checkout behind while its gitdir went away.
