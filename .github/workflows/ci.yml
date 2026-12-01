@@ -1157,7 +1157,7 @@ jobs:
           chk "...and survives in the working tree" 'grep -q "unstaged tail" "$V/index.md"'
           chk "...an unstaged project page does not enter the staged catalog" '! git -C "$V" show :index.md | grep -q gamma'
           chk "no path other than index.md is staged" '[ -z "$(git -C "$V" diff --cached --name-only | grep -vx index.md)" ]'
-          git -C "$V" commit -qm fix --no-verify >/dev/null 2>&1; rm -f "$V/projects/gamma.md"; git -C "$V" checkout -q -- index.md
+          git -C "$V" commit -qm fix --no-verify >/dev/null 2>&1 || true; rm -f "$V/projects/gamma.md"; git -C "$V" checkout -q -- index.md
           # 3. a real commit through the vault's pre-commit hook
           pg delta active "Delta thing"; git -C "$V" add projects/delta.md
           rc=0; ( cd "$V" && git commit -qm delta ) >"$T/hook.out" 2>&1 || rc=$?
