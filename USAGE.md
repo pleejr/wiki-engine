@@ -148,6 +148,8 @@ The session's running work is `distill`'s other input. `bin/session-processes.sh
 
 `lint.sh` lints the whole vault by default. `--changed REF` (what the tree changed since its merge-base with REF) and `--staged` (the staged set, as the pre-commit template uses it) narrow the per-file checks to the changed pages and run a sub-linter only when one of its inputs changed; link resolution and the skills and projects catalogs always run. A deleted or renamed page widens the run to the whole vault, because another page may link to it. The first output line says which scope ran.
 
+Since v3.11.0 `--staged` also **repairs a stale projects catalog instead of refusing the commit**: it regenerates the `index.md` Projects block from the *staged* `projects/*.md` pages and the *staged* `index.md`, writes the result to the index, regenerates the working tree's block to match, and prints `staged: regenerated the projects catalog …`. An unstaged project edit never reaches the committed catalog, an unstaged hunk elsewhere in `index.md` is never staged, and no path other than `index.md` is touched. The skills catalog still refuses, because its input is the engine release and the hook can run a lagging one. `gen-projects-index.sh --check` and a `lint.sh` run without `--staged` still only report.
+
 ## Recorded procedures (`procedures.sh`)
 
 A memory note that records a procedure carried out — steps done, not only a conclusion — may carry `procedure: <verb>-<object>`, one kebab-case key whose verb is in `bin/skill-verbs.txt`; `lint-memory.sh` rejects any other shape. `distill` reuses an existing key when the steps match, and `mine` counts them:
