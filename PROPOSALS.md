@@ -68,6 +68,7 @@ Putting it beside `Co-authored-by:` is still the tidiest habit (it keeps `git lo
 | `distill-finish-ahead-count-uses-stale-local-main` | shipped | derived |
 | `distill-finish-pr-route-counts-an-earlier-merged-pr-as-this-landing` | shipped | derived |
 | `distill-finish-pr-route-reads-null-as-a-pr-number` | shipped | derived |
+| `distill-finish-reopens-pr-after-remote-head-moved` | open | received 2026-12-11 |
 | `distill-finish-rerun-resurrects-merged-session-branch` | shipped | derived |
 | `distill-finish-retires-the-callers-cwd` | partially-accepted | built the -C option (as --work) plus the warning, not the subshell: distill §0 has the caller edit and commit in $WORK, so a persistent shell is usually already inside it before step 4, and a subshell at step 4 alone cannot produce the Expected. --work lets the skill never enter the tree; the warning (now also in vault-worktree gc) names the cd when a caller did. |
 | `distill-light-path-for-a-fact-only-session` | shipped | derived |
