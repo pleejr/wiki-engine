@@ -1,0 +1,13 @@
+[
+  {"query": "Set up a wiki vault on this new laptop.", "should_trigger": true},
+  {"query": "I cloned my vault onto a second machine. Wire this machine up for it.", "should_trigger": true},
+  {"query": "Stand up a brand new personal vault with the wiki engine.", "should_trigger": true},
+  {"query": "Bootstrap the wiki engine here, there is no vault yet.", "should_trigger": true},
+  {"query": "Get this machine ready to use my existing vault.", "should_trigger": true},
+  {"query": "Is it safe to run the vault setup on this machine again?", "should_trigger": true},
+  {"query": "Seed the vault from my existing Claude memories and repos.", "should_trigger": false},
+  {"query": "Update the wiki engine to the latest release.", "should_trigger": false},
+  {"query": "Wrap up this session and record what we decided.", "should_trigger": false},
+  {"query": "Move these two notes to the vault on my other computer.", "should_trigger": false},
+  {"query": "Clone the api-gateway repo and run its tests.", "should_trigger": false}
+]

@@ -1,0 +1,14 @@
+[
+  {"query": "Prove this test can fail.", "should_trigger": true},
+  {"query": "Did this check ever go red first?", "should_trigger": true},
+  {"query": "I just wrote a new lint rule. Is it actually checking anything?", "should_trigger": true},
+  {"query": "This CI gate has never failed. Make sure it works.", "should_trigger": true},
+  {"query": "Show me red before green on this new assertion.", "should_trigger": true},
+  {"query": "I added a pre-commit check a minute ago. Verify the fixture really took.", "should_trigger": true},
+  {"query": "This test is failing in CI. Debug it.", "should_trigger": false},
+  {"query": "The query came back empty. Can I trust that?", "should_trigger": false},
+  {"query": "Write unit tests for the parser.", "should_trigger": false},
+  {"query": "Review this design document for holes.", "should_trigger": false},
+  {"query": "Drain the proposal queue.", "should_trigger": false},
+  {"query": "Run the test suite.", "should_trigger": false}
+]

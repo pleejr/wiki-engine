@@ -1,0 +1,12 @@
+[
+  {"query": "Seed my new vault from what is already on this machine.", "should_trigger": true},
+  {"query": "I just scaffolded a vault and it's empty. Fill it from my Claude memories and repos.", "should_trigger": true},
+  {"query": "Onboard this vault: import my native memories and stub my projects.", "should_trigger": true},
+  {"query": "Bulk import my existing Claude Code memory files into the fresh wiki.", "should_trigger": true},
+  {"query": "The vault is brand new. Do the first fill from my environment.", "should_trigger": true},
+  {"query": "Scaffold a new vault on this laptop.", "should_trigger": false},
+  {"query": "Write an onboarding guide for new engineers.", "should_trigger": false},
+  {"query": "Refresh the repo page for the parser library.", "should_trigger": false},
+  {"query": "Record today's decision in the vault and finish up.", "should_trigger": false},
+  {"query": "What does the vault say about our DNS setup?", "should_trigger": false}
+]

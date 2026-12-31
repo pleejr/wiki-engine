@@ -1,0 +1,13 @@
+[
+  {"query": "Move this note to my personal vault.", "should_trigger": true},
+  {"query": "Migrate these pages to the vault on my other machine.", "should_trigger": true},
+  {"query": "Import this crossover block that I pasted from the other vault.", "should_trigger": true},
+  {"query": "Finalize the crossover, here is the receipt.", "should_trigger": true},
+  {"query": "Export the networking lessons for my other wiki.", "should_trigger": true},
+  {"query": "Crossover: send these three memory notes to the other vault.", "should_trigger": true},
+  {"query": "Export this table to a CSV file.", "should_trigger": false},
+  {"query": "Set up my existing vault on a second laptop.", "should_trigger": false},
+  {"query": "Refresh the repo page for the parser library.", "should_trigger": false},
+  {"query": "Hand this engine improvement upstream.", "should_trigger": false},
+  {"query": "Wrap up the session and record the decision.", "should_trigger": false}
+]

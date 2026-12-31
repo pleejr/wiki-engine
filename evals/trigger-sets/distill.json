@@ -1,0 +1,14 @@
+[
+  {"query": "Let's wrap up this session.", "should_trigger": true},
+  {"query": "Distill what we did today into the vault.", "should_trigger": true},
+  {"query": "I'm done for now. Is this session safe to close?", "should_trigger": true},
+  {"query": "Record that decision in the vault before I pause this work.", "should_trigger": true},
+  {"query": "Checkpoint the project page and land it.", "should_trigger": true},
+  {"query": "That was a lesson worth keeping. Save it to the vault and finish up.", "should_trigger": true},
+  {"query": "Which procedures in my notes should become a skill?", "should_trigger": false},
+  {"query": "Load what the vault knows about this repo.", "should_trigger": false},
+  {"query": "Import my old Claude memories into this fresh vault.", "should_trigger": false},
+  {"query": "Export this note to the vault on my other computer.", "should_trigger": false},
+  {"query": "Commit these code changes with a good message.", "should_trigger": false},
+  {"query": "Summarize this article in three sentences.", "should_trigger": false}
+]

@@ -1,0 +1,14 @@
+[
+  {"query": "Run a verification pass on the vault.", "should_trigger": true},
+  {"query": "Verify the parser repo page.", "should_trigger": true},
+  {"query": "Confirm this repo page is still accurate against the code.", "should_trigger": true},
+  {"query": "Drain the verify queue.", "should_trigger": true},
+  {"query": "verify-status lists three unverified pages. Work through them.", "should_trigger": true},
+  {"query": "The page is fresh, but is what it says about the repo right?", "should_trigger": true},
+  {"query": "The parser repo moved ahead of its page. Refresh the page.", "should_trigger": false},
+  {"query": "Verify my email address format with a regex.", "should_trigger": false},
+  {"query": "Did the change I merged actually take effect?", "should_trigger": false},
+  {"query": "Prove that this new test can fail.", "should_trigger": false},
+  {"query": "Wrap up and record what we learned.", "should_trigger": false},
+  {"query": "Load the vault's context for this repo.", "should_trigger": false}
+]

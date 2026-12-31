@@ -1,0 +1,14 @@
+[
+  {"query": "Release the engine.", "should_trigger": true},
+  {"query": "Cut a release of wiki-engine.", "should_trigger": true},
+  {"query": "Tag v3.4.0 of the engine and publish it.", "should_trigger": true},
+  {"query": "Bump the engine version and ship it.", "should_trigger": true},
+  {"query": "The engine's release workflow didn't run after I pushed the tag.", "should_trigger": true},
+  {"query": "Is this engine change docs-only or does it get a tag?", "should_trigger": true},
+  {"query": "Update the engine on this machine.", "should_trigger": false},
+  {"query": "Drain the engine's proposal queue.", "should_trigger": false},
+  {"query": "Release the web app to production.", "should_trigger": false},
+  {"query": "What changed in the last release of Python?", "should_trigger": false},
+  {"query": "Tag this photo folder by year.", "should_trigger": false},
+  {"query": "Did my proposal ship?", "should_trigger": false}
+]

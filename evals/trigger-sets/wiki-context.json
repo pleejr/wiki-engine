@@ -1,0 +1,14 @@
+[
+  {"query": "Load the vault context for this repo before we start.", "should_trigger": true},
+  {"query": "What does my vault say about how we set up DNS?", "should_trigger": true},
+  {"query": "Did we already decide something about caching? Check the wiki.", "should_trigger": true},
+  {"query": "Starting work on the billing project. Pull in what the wiki knows.", "should_trigger": true},
+  {"query": "What are my recorded preferences for commit messages?", "should_trigger": true},
+  {"query": "Look in the vault for anything about the parser repo.", "should_trigger": true},
+  {"query": "Create a repo page for this codebase in the vault.", "should_trigger": false},
+  {"query": "Record this decision in the vault.", "should_trigger": false},
+  {"query": "Is this repo page accurate? Check it against the code.", "should_trigger": false},
+  {"query": "Which procedures in my notes deserve a skill?", "should_trigger": false},
+  {"query": "Search the web for the latest DNS best practices.", "should_trigger": false},
+  {"query": "Find where the parser is defined in this codebase.", "should_trigger": false}
+]

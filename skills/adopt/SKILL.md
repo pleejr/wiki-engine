@@ -1,59 +1,78 @@
 ---
 name: adopt
-description: Idempotent adoption of the wiki-engine on a machine — bring up a vault whether or not one exists yet. No vault present → scaffold it (new-wiki.sh, recording this engine's release) then wire + seed; vault already cloned (a second/Nth machine) → just wire the machine. Either path converges through wire-machine.sh (WIKI_PATH in settings + always-on CLAUDE.md import + status line + recall runtime + vault adoption), and is safe to re-run. Runs from the installed wiki-engine plugin; the human starts the session, so there is no `claude` spawn. One-time and interactive — in-session, not a hook.
+description: This skill should be used to set up a wiki vault on a machine, whether or not the vault exists yet. With no vault, it scaffolds a new one and wires the machine to it. With a vault already cloned, as on a second machine, it only wires the machine. Both end in the same place — `WIKI_PATH` in the settings, the always-on CLAUDE.md import, the status line, semantic recall, and the vault's own adoption steps — and both are safe to run again. Then it hands a new vault to `onboard` for its first content. Triggers: "set up a wiki vault on this machine", "stand up a new vault", "adopt the wiki engine", "bootstrap the wiki engine", "I cloned my vault onto a second machine", "wire this machine for my vault", "is it safe to run the vault setup again". Distinct from `onboard` (fills an empty vault from what is on the machine), from `update` (brings a working setup to the latest engine release), and from `distill` (keeps the content current). NOT for a machine that also holds a vault of the other boundary, unless the global wiring is left out. In-session and interactive — never from a lifecycle hook.
 status: active
-summary: idempotent: scaffold a new vault OR wire an already-cloned one, then seed — safe to re-run.
-updated: 2026-09-19
+summary: "idempotent: scaffold a new vault OR wire an already-cloned one, then seed — safe to re-run."
+updated: 2026-12-31
 ---
 
-# adopt — stand up a vault on a new machine in one session
+# Set up a vault on this machine
 
-The front door for adopting **the wiki-engine loop** on a machine. It **converges** the machine to a working vault from whatever state it's in: scaffold a brand-new vault, or wire an already-cloned one (a second/Nth machine). **Safe to re-run** — the wiring step (`wire-machine.sh`) is add-only and reports "already converged" when there's nothing to do. `distill` keeps the vault's *content* current thereafter.
+Bring the machine to a working vault from whatever state it is in. Every wiring step only adds, so running this again is safe.
 
-**Bootstrap:** if you can invoke this skill, the `wiki-engine` plugin is installed. On a cold machine that is the one manual prerequisite, two commands and a restart:
+This skill comes with the `wiki-engine` plugin. On a machine without it, the user runs two commands and restarts Claude Code:
+
 ```sh
 claude plugin marketplace add pleejr/wiki-engine
 claude plugin install wiki-engine@wiki-engine --scope user
 ```
-The plugin carries the engine's hooks and skills; nothing is linked or hooked by hand. Engine scripts are at `ENGINE="${CLAUDE_SKILL_DIR}/../.."` below.
 
-**Precondition:** this is a *single-vault machine* (one boundary only). The wiring step points `WIKI_PATH` and the always-on `CLAUDE.md` import at the vault globally — correct here, unsafe on a machine that also hosts the other boundary's vault (there, scaffold without `--wire-*` and scope activation per-directory).
+Hooks and skills come with the plugin. Nothing is linked or hooked by hand. Below, `ENGINE="${CLAUDE_SKILL_DIR}/../.."`.
 
-## Boundary first (non-negotiable)
-- The vault's `boundary` (`personal` | `work`) is chosen below and stamped into its `CLAUDE.md`. Onboarding imports **only matching material** — never pull work data into a personal vault or vice versa.
-- No secrets (keys, tokens, credentials) ever land in a page.
+## Before anything: the boundary
 
-## Steps
+- **A vault is `personal` or `work`, and holds only matching material.** Work data never goes into a personal vault, or the other way round.
+- **No secret goes on a page:** no key, token, or credential.
+- **Does the machine hold only one boundary?** The `--wire-*` flags point `WIKI_PATH` and the CLAUDE.md import at one vault for every session. **Never use them on a machine that also holds the other boundary's vault.** Scaffold without them there, and activate each vault per directory.
 
-1. **Detect the machine's state.** **No vault dir yet** → scaffold + wire (step 3a); **vault already cloned** here (a second machine that ran `git clone`) → wire it (step 3b); **vault present and already wired** → `wire-machine.sh --check` reports it converged, so re-running is a safe no-op. Confirm the machine is single-vault (one boundary) before using the `--wire-*` flags.
+## 1. See what is there
 
-2. **Gather identity, proposing defaults from the environment.** Ask for anything not obvious; read `git config user.email`/`user.name` as default suggestions. Collect: `boundary`, vault `--path` (default `~/Documents/repos/<name>`), `name`, git `--email` and `--git-name`, and the git remote (an `OWNER/NAME` slug for `gh` **or** an existing URL, plus visibility). Echo the resolved plan back and get a yes before touching disk.
+| State | Go to |
+|---|---|
+| no vault folder | step 2, then 3a |
+| the vault is cloned | 3b |
+| cloned and wired | `"$ENGINE"/bin/wire-machine.sh --wiki <path> --check` says `already converged`. Nothing to do |
 
-3a. **No vault yet — scaffold + wire in one command.** `new-wiki.sh` delegates all machine wiring to `wire-machine.sh`, so scaffold and wire share one code path:
-   ```
-   "$ENGINE"/bin/new-wiki.sh --path <path> --name <name> --boundary <b> \
-     --email <email> --git-name <name> \
-     --wire-env --wire-claude-md --wire-statusline \
-     --create-remote <OWNER/NAME> --visibility <private|public|internal>
-   ```
-   Use `--remote <url>` instead of `--create-remote` when the remote already exists; drop both to skip the remote. Creates the repo, records this engine's release in `.engine-version`, renders the templates, then wires the machine. Idempotent — a pre-existing `WIKI_PATH`, import or foreign status line is left untouched.
+## 2. Agree on the plan (new vault)
 
-3b. **Vault already cloned — just wire this machine (idempotent converge).**
-   ```
-   "$ENGINE"/bin/wire-machine.sh --wiki <path> --wire-env --wire-claude-md --wire-statusline
-   ```
-   Sets `WIKI_PATH` in `settings.json` `env` (it reaches hooks, the Bash tool and the status line), adds the always-on import and the status line, provisions `.rag`, and runs vault adoption — every step add-only and re-run-safe. Preview first with `--check`. It flags a vault still carrying the 1.x `engine/` submodule; that vault needs the CHANGELOG 2.0.0 migration first. Then **skip onboarding (step 5)** — an existing vault is already seeded.
+Propose defaults from `git config user.email` and `user.name`, and ask for the rest: the boundary, the path (default `~/Documents/repos/<name>`), the name, the git email and name, and the remote. The remote is an `OWNER/NAME` for `gh` to create, with its visibility, or an existing URL.
 
-4. **Point this session at the vault.** `export WIKI_PATH=<path>` for the remainder of the session (settings `env` applies from the next session). Confirm `"$ENGINE"/bin/doctor.sh --wiki <path>` is clean.
+**Repeat the whole plan, and get a yes before anything is written.**
 
-4b. **Offer other plugins.** The engine ships only its own skills. If the user has other skill plugins (e.g. their own marketplace), they add and install them the same way as the engine; there is nothing to clone or link.
+## 3a. No vault: scaffold and wire
 
-5. **Seed it — run `onboard`.** Invoke the `onboard` skill now (same session) to distill existing native memories, ingest the repos you work in, and stub in-flight project pages against the chosen boundary. That skill owns the curation; don't duplicate it here.
+```sh
+"$ENGINE"/bin/new-wiki.sh --path <path> --name <name> --boundary <b> \
+  --email <email> --git-name <name> \
+  --wire-env --wire-claude-md --wire-statusline \
+  --create-remote <OWNER/NAME> --visibility <private|public|internal>
+```
 
-6. **Report.** Summarize what was created and wired, and tell the user the vault is live from the next session (settings `env` supplies `WIKI_PATH`; the always-on import loads the router).
+- **For an existing remote,** use `--remote <url>` in place of `--create-remote`. For none, leave out both.
+- It creates the repository, records this engine's release in `.engine-version`, fills in the templates, and wires the machine. It refuses a path that exists. An existing `WIKI_PATH`, import, or foreign status line stays as it is.
 
-## Rules
-- **In-session, on demand; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule). Adoption is a one-time interactive bring-up, so there is nothing here worth automating.
-- **Idempotent — safe to re-run.** Scaffolding is create-new (`new-wiki.sh` refuses over an existing vault); wiring converges via `wire-machine.sh` (add-only, `--check`-able). For ongoing *content* curation use `distill`/`ingest`.
-- The `--wire-*` flags assume a single-vault machine; never run them where the other boundary's vault also lives.
-- Respect the boundary and the no-secrets rule at every step.
+## 3b. Vault cloned: wire only
+
+```sh
+"$ENGINE"/bin/wire-machine.sh --wiki <path> --wire-env --wire-claude-md --wire-statusline --check
+```
+
+Show the user what it would change, and run it again without `--check`. It also sets up recall in `.rag`, and runs the vault's adoption steps.
+
+**If it reports an `engine/` submodule,** the vault is from engine 1.x. Do the CHANGELOG's 2.0.0 migration first.
+
+## 4. Point this session at the vault
+
+The settings apply from the next session. For this one, `export WIKI_PATH=<path>`, and give `--wiki <path>` to each script. Then `"$ENGINE"/bin/doctor.sh --wiki <path>` must report nothing broken. If it reports a newer release, that is a job for `update`.
+
+If the user has other skill plugins, they install those in the same way. There is nothing to clone or link.
+
+## 5. Fill a new vault
+
+Run `onboard` now, in this session. It decides what to bring in. **Skip it for a cloned vault,** which has its content.
+
+## 6. Report
+
+Say what was created and wired, and that the vault is live from the next session on.
+
+**In-session, on demand; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule).

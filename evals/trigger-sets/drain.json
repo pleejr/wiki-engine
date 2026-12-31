@@ -1,0 +1,13 @@
+[
+  {"query": "Drain the queue.", "should_trigger": true},
+  {"query": "Work the engine's proposal queue until it's empty.", "should_trigger": true},
+  {"query": "Intake everything outstanding on the wiki engine and keep going until nothing is left.", "should_trigger": true},
+  {"query": "Here are five defect reports for the engine. Fix, release, and adopt all of them.", "should_trigger": true},
+  {"query": "Keep going until there's nothing left in the engine backlog.", "should_trigger": true},
+  {"query": "File a defect report against the engine about the banner.", "should_trigger": false},
+  {"query": "Did my proposal ship yet?", "should_trigger": false},
+  {"query": "Cut a release of the engine, version 3.4.0.", "should_trigger": false},
+  {"query": "Verify the billing repo page.", "should_trigger": false},
+  {"query": "Update the engine on this machine.", "should_trigger": false},
+  {"query": "Drain this Kubernetes node before the upgrade.", "should_trigger": false}
+]
