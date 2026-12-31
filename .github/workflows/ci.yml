@@ -4465,8 +4465,10 @@ jobs:
           # a consumed component is breaking, and this engine reserves that for a MAJOR — but
           # it must SAY it is retired, and nothing may teach it any more. Both halves are
           # asserted, because a deprecation nobody sees is not a deprecation.
-          printf 'slug: dep\nboundary: generic\n\nx\n' | ./bin/engine-proposal.sh stash --vault "$V" --slug dep 2>&1 \
-            | grep -q 'is RETIRED' \
+          # Captured first: `grep -q` closes the pipe at its match, and under pipefail the
+          # script's own SIGPIPE then reads as a missing warning, at random.
+          out="$(printf 'slug: dep\nboundary: generic\n\nx\n' | ./bin/engine-proposal.sh stash --vault "$V" --slug dep 2>&1)" || true
+          grep -q 'is RETIRED' <<<"$out" \
             && echo "  ok   stash warns that it is retired" \
             || { echo "  FAIL stash retired silently"; fail=1; }
           # the skill must not instruct anyone to use it (historical mentions are fine;
