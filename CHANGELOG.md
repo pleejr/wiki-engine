@@ -18,6 +18,7 @@ Minor — a page moved between vaults is deleted only when its text really arriv
 ### Changed
 - **All 13 skill texts are rewritten,** shorter in total and with each command checked against its script. Every rule that was left out is named in the pull request. The descriptions of `ingest` and `verify` are unchanged.
 - `onboard` and `verify` name the session worktree for each check. Run from elsewhere, those checks read the main checkout, or changed it.
+- `wiki-context` compares the tag alone for a repo page whose `ref` is a tag, as `upkeep.sh` does. It used to refresh such a page whenever the sha had moved.
 - `adopt` checks a wired machine with all three `--wire-*` flags. Without them it could answer that nothing was left to do.
 
 ### Tests

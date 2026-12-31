@@ -47,7 +47,7 @@ Read the pages, and go on with the task. If one of them is a project page:
 
 If `$WIKI_PATH/raw/sessions/` has entries newer than the last line of `log.md`, skim them, and **propose** what will last: a `decision`, `lesson`, or `preference` note, or an update to a project page. With nothing new, say nothing.
 
-- **Ask before writing or pruning anything.** This is the user's decision, so it is never automated.
+- **Ask before writing or pruning anything.** This is the user's decision, so it is never automated. Write a note as `distill` does, in a session worktree if the vault refuses commits in its main checkout.
 - **Drop anything sensitive,** and keep to the vault's boundary.
 - An entry may name a `Transcript: <path>`. You may open it for detail. **It is raw, and may hold secrets: never copy it in bulk,** and bring over only distilled facts.
 - Once a note is in the vault, the entries behind it may be pruned, if the user agrees.

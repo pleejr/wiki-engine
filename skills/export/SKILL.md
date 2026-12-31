@@ -64,7 +64,7 @@ Each run prints a receipt for the whole batch:
 |---|---|
 | `status all-verified` | give this one to the user, for the origin |
 | `missing` or `hash-mismatch` | ask the origin for only those blocks (`--block N`), and import them. The rest stays verified, except a page that was edited since: that one needs its new block, with `--overwrite` |
-| `write-failed` | the page could not be written here. Fix the cause, such as a read-only folder, and import that block again |
+| `write-failed` | the page could not be written here. Fix the cause, such as a read-only folder, and import that block again, in the same way |
 | `exists-skipped` | a different page is already at that path. Compare the two, and ask the user. `--overwrite` replaces the page here |
 
 **Never hand back a receipt that says `incomplete`.**

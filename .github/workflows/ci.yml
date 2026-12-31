@@ -1290,8 +1290,14 @@ jobs:
           fresh; xo o export --batch F3 --block 1 "${all[@]}" > "$B/old"; xo d import < "$B/old" > /dev/null || true; rm "$B/d/memory/a.md"
           xo o export --batch F3 --block 2 "${all[@]}" | xo d import > "$B/receipt" || true
           chk "a page that has left the destination does not count" held
-          { cat "$B/old"; sed 's/^batch F3$/batch F4/' "$B/old"; } > "$B/block"; rc=0; xo d import < "$B/block" > /dev/null || rc=$?
+          { sed 's/^batch F3$/batch F 3/' "$B/old"; sed 's/^batch F3$/batch F 4/' "$B/old"; } > "$B/block"; rc=0; xo d import < "$B/block" > /dev/null || rc=$?
           chk "a paste that mixes two batches writes nothing" '[ "$rc" != 0 ] && [ ! -e "$B/d/memory/a.md" ]'
+          # A disk that fills up: cat stops halfway, and fails, on its way to the page.
+          fresh; mkdir "$B/shim"; printf '#!/bin/sh\n[ -n "$1" ] || exec /bin/cat\n/bin/cat "$@" | head -c 20; exit 1\n' > "$B/shim/cat"; chmod +x "$B/shim/cat"
+          printf 'boundary: work\n' > "$B/d/CLAUDE.md"   # with one, sed makes the copy, and cat only writes the page
+          echo "the page before" > "$B/d/memory/a.md"; xo o export --batch F3 "${all[@]}" > "$B/block"
+          PATH="$B/shim:$PATH" ./bin/crossover.sh import --vault "$B/d" --overwrite < "$B/block" > /dev/null 2>&1 || true
+          chk "a write that stops halfway leaves the page as it was" '[ "$(cat "$B/d/memory/a.md")" = "the page before" ] && [ -z "$(find "$B/d/memory" -name "*.part")" ] && [ ! -e "$B/d/memory/b.md" ]'
           # A folder in the place of the backup file stops sed, also for root, after page a is swept.
           fresh; echo "[[a]]" > "$B/o/memory/c.md"; all+=(memory/c.md); mkdir -p "$B/o/locked/l.md.bak/x"; echo "[[b]]" > "$B/o/locked/l.md"
           xo o export --batch F3 "${all[@]}" | xo d import > "$B/receipt" || true

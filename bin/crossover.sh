@@ -296,12 +296,14 @@ do_import() {
         elif [[ -e "$abs" && $OVERWRITE -eq 0 ]]; then
           status="exists-skipped"
         else
-          local had=0; [[ -e "$abs" ]] && had=1
-          if mkdir -p "$(dirname "$abs")" && cat "$out" > "$abs" && cmp -s "$out" "$abs"; then
+          # Written beside the page and renamed, so a write that stops halfway leaves the page
+          # that was there, and never half a page.
+          if mkdir -p "$(dirname "$abs")" && [[ ! -d "$abs" ]] && cat "$out" > "$abs.part" \
+             && cmp -s "$out" "$abs.part" && mv -f "$abs.part" "$abs"; then
             status="written"
           else
             status="write-failed"
-            (( had )) || rm -f "$abs"   # half a page would read as a different page next time
+            rm -f "$abs.part"
           fi
         fi
       fi
