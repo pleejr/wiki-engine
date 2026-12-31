@@ -491,6 +491,8 @@ jobs:
       - name: Usage docs cover all skills + no stale command refs
         run: ./bin/lint-docs.sh
 
+      - name: The docs lint refuses a workflow file over GitHub's size limit
+        run: bash .github/scripts/lint-docs-workflow-size.sh
 
       - name: A stale doc pointer is caught wherever the docs write it
         run: |

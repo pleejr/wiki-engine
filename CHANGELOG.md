@@ -4,6 +4,11 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [Unreleased]
+
+### Tests
+- A new CI step proves that `lint-docs.sh` refuses a workflow file over 512000 bytes, at the byte. The check now reads `.yaml` files too, and the script's header lists all 14 checks. No release: only CI and the engine's own maintenance skills run this script.
+
 ## [3.14.0] — 2026-12-31
 
 Minor — a page moved between vaults is deleted only when its text really arrived.

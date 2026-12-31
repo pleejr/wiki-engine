@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # lint-docs.sh — keep the usage docs honest so new users adopt with the lowest friction.
-# Twelve cheap, deterministic checks (no LLM, never `claude`):
+# Fourteen cheap, deterministic checks (no LLM, never `claude`):
 #   1. every skill (skills/*/) is mentioned in USAGE.md  — nothing user-facing goes undocumented
 #   2. every engine-shipped file USAGE/SCHEMA/README reference actually exists — no stale
 #      pointers to deleted tools, whether written bare (`foo.sh`) or as a path (`adopt.d/foo.sh`)
@@ -27,6 +27,7 @@
 #      before, so keep all three in step: this header, the numbered sections, and the
 #      success line at the bottom that names each check to the reader.
 #  13. every skill's name starts with an approved verb (bin/skill-verbs.txt) or is a listed exemption
+#  14. no workflow file is over 512000 bytes — GitHub runs no job for one, so CI cannot report it
 # Run in CI (engine-ci) and before cutting a release. Exit 1 on any gap.
 set -uo pipefail
 
@@ -459,7 +460,7 @@ done
 # GitHub runs no job for a workflow file over 500 KB. It records one failed run under the
 # file's name, and a pull request gets no checks at all, so CI itself can never report it:
 # this check only helps where it is run before the push.
-for f in "$ROOT"/.github/workflows/*.yml; do
+for f in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
   [ -f "$f" ] || continue
   size="$(wc -c < "$f" | tr -d ' ')"
   [ "$size" -gt 512000 ] || continue
