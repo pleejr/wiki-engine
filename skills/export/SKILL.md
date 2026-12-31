@@ -38,7 +38,7 @@ Read each page, and put it in one group:
 ```
 
 - **Choose an `<id>` that stays the same,** such as `2026-07-23-engine-knowledge`. Copies go in a batch of their own, with `--copy`.
-- **It scans for secrets, and stops at one.** Read what it found. Use `--reviewed` only after you have read the page and it is a false alarm.
+- **It scans for secrets, and stops at one.** It names only the file, so read that page. Use `--reviewed` only when what it found is a false alarm.
 - It writes `.crossover/<id>.outbound`, and prints one block for each page, from `##CROSSOVER v1 EXPORT` to `##END`.
 
 **Give the user one block at a time, and never join them.** Pastes lose text by their total size: blocks of several pages lost some, and blocks of one page did not. `--bundle` makes a single block, for a small batch or for a script.
@@ -56,7 +56,7 @@ Read each page, and put it in one group:
 "${CLAUDE_SKILL_DIR}"/../../bin/crossover.sh import --vault "$WIKI_PATH" < <pasted block>
 ```
 
-Run it once for each block, in any order, and in several sessions if need be. A block that is pasted twice does no harm. It checks each hash, writes the page to the same path, and sets `boundary:` to what this vault declares in its `CLAUDE.md`. If the vault declares none, it leaves the field alone, and `lint.sh` reports it.
+Run it once for each block, in any order, and in several sessions if need be. A block that is pasted twice does no harm. It checks each hash, writes the page to the same path, and sets `boundary:` to what this vault declares in its `CLAUDE.md`. If the vault declares none, it leaves the field alone, so set it by hand.
 
 Each run prints a receipt for the whole batch:
 
@@ -79,8 +79,8 @@ Then do what the script leaves to you: add the pages to `index.md`, add a line t
 ```
 
 - **If the receipt matches,** it removes the files, turns each `[[slug]]` that points to them into `slug (migrated -> <dest>, <date>)`, and records `.crossover/<id>.finalized`.
-- **If it does not match,** it removes nothing, and names the page that differs. Send that block again, import it, and use the new receipt.
-- **If a page was edited after its export,** it also removes nothing, because the other side has the older text. Export the page again, import it with `--overwrite`, and use the new receipt.
+- **If it does not match,** it removes nothing. The item lines in the receipt show which page is missing or differs. Send that block again, import it, and use the new receipt.
+- **If a page was edited after its export,** it also removes nothing, because the other side has the older text. Export again **with the same full list of paths** and `--block N` for that page, import it with `--overwrite`, and use the new receipt. A list with only that page would shrink the batch, and leave the others behind.
 
 **Commit the removals and the tombstones by the vault's normal route.** The pages stay in git history, which is how to get one back. **Never rewrite history to purge them.**
 

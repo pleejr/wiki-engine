@@ -1238,7 +1238,7 @@ jobs:
           fail=0; chk() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
           T="$RUNNER_TEMP/xofin"; rm -rf "$T"; mkdir -p "$T/o/memory" "$T/d"
           printf -- '---\ntitle: a\nboundary: work\n---\nBody.\n' > "$T/o/memory/note.a.md"
-          printf '%s\n' '[[note.a]] [[note.a|the label]] [[note.a#part]] [[note.a#part|both]] [[note-a]] [[note.a.b]]' > "$T/o/memory/links.md"
+          printf '%s\n' '[[note.a]] [[note.a|the label]] [[note.a#part]] [[note.a#part|both]] [[note.a^b1]] | [[note.a\|cell]] | [[note-a]] [[note.a.b]]' > "$T/o/memory/links.md"
           ./bin/crossover.sh export --vault "$T/o" --batch F1 memory/note.a.md > "$T/block" 2>/dev/null
           ./bin/crossover.sh import --vault "$T/d" < "$T/block" > "$T/receipt" 2>/dev/null
           cp "$T/o/memory/note.a.md" "$T/sent"; echo "added later" >> "$T/o/memory/note.a.md"
@@ -1249,7 +1249,7 @@ jobs:
           ./bin/crossover.sh finalize --vault "$T/o" --batch F1 < "$T/receipt" 2>/dev/null || fail=1
           chk "the page as sent is deleted" '[ ! -e "$T/o/memory/note.a.md" ]'
           m="(migrated -> d, $(date -u +%Y-%m-%d))"
-          chk "every form of the link is a tombstone, and a similar name is left alone" '[ "$(cat "$T/o/memory/links.md")" = "note.a $m the label $m note.a $m both $m [[note-a]] [[note.a.b]]" ]'
+          chk "every form of the link is a tombstone, and a similar name is left alone" '[ "$(cat "$T/o/memory/links.md")" = "note.a $m the label $m note.a $m both $m note.a $m | cell $m | [[note-a]] [[note.a.b]]" ]'
           exit "$fail"
 
       - name: A lookup on a long list survives pipefail (no false dead links)

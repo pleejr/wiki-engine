@@ -486,7 +486,7 @@ do_finalize() {
     # The receipt vouches for what was SENT. A page edited since then holds text that the
     # destination never got, and it may be uncommitted, so no history would keep it.
     [[ ! -e "$VAULT/$rel" || "$(sha256 "$VAULT/$rel")" == "$h" ]] \
-      || die "REFUSING TO DELETE: $rel changed after it was exported — export it again, and import it with --overwrite"
+      || die "REFUSING TO DELETE: $rel changed after it was exported — export it again with the same full list of paths and --block N, and import it with --overwrite"
   done < "$out"
 
   if [[ $ASSUME_YES -eq 0 ]]; then
@@ -495,24 +495,25 @@ do_finalize() {
   fi
 
   # soft-delete: remove files; the caller commits the removal (history retains them)
-  local slug touched=()
+  local slug touched=() d=$'\001'
   while IFS=$'\t' read -r rel h _; do
     slug="$(basename "$rel" .md)"
     rm -f "$VAULT/$rel"
     # tombstone sweep: [[slug]] -> slug (migrated -> <dest>, <date>), never silent.
-    # '#' delimiter so the '/' in <dest> (org/repo) can't break the s-command.
+    # A control character as the delimiter: <dest> (org/repo) holds '/', and a link '#' and '|'.
     local today marker re; today="$(date -u +%Y-%m-%d)"
     marker="(migrated -> $dest, $today)"
-    marker="$(sed 's/[&\\#]/\\&/g' <<<"$marker")"          # literal in the replacement
-    re="$(sed 's/[][\\.*^$+?(){}|#]/\\&/g' <<<"$slug")"    # literal in the pattern
+    marker="$(sed 's/[&\\]/\\&/g' <<<"$marker")"          # literal in the replacement
+    re="$(sed 's/[][\\.*^$+?(){}|]/\\&/g' <<<"$slug")"    # literal in the pattern
     # shellcheck disable=SC2046  # word splitting intended below: the lib returns a list of --exclude-dir= flags
     while IFS= read -r f; do
       [[ -n "$f" ]] || continue
-      # A labelled link keeps its label; a link to a heading keeps the slug.
-      sed -i.bak -E -e "s#\[\[$re(\#[^]|]*)?\|([^]]*)\]\]#\2 $marker#g" \
-                    -e "s#\[\[($re)(\#[^]|]*)?\]\]#\1 $marker#g" "$f"
+      # A labelled link keeps its label; a link to a heading (#) or a block (^) keeps the slug.
+      # Inside a table the pipe before the label is escaped.
+      sed -i.bak -E -e "s$d\[\[$re([#^][^]|\\]*)?\\\\?\|([^]]*)\]\]$d\2 $marker${d}g" \
+                    -e "s$d\[\[($re)([#^][^]|\\]*)?\]\]$d\1 $marker${d}g" "$f"
       rm -f "$f.bak"; touched+=("$f")
-    done < <(grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re(#[^]|]*)?(\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
+    done < <(grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re([#^][^]|\\]*)?(\\\\?\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
   done < "$out"
 
   # record what happened, mark the ledger finalized
