@@ -1,6 +1,6 @@
 ---
 name: export
-description: This skill should be used to move or copy pages (memory notes, projects, comparisons, and repo pages) from one wiki vault to another vault on a different machine that never shares a checkout with it, such as from a work vault to a personal one. The pages travel as text that the user copies and pastes, one block for each page, with a sha256 for each. The originals are removed only after a receipt from the other side matches, and every link to them becomes a tombstone. Use it on either side: to export, to import a pasted block, or to finalize with a receipt. Triggers: "move this note to my personal vault", "migrate these pages to the other vault", "export this for my personal wiki", "import this crossover block", "finalize the crossover", "here is the receipt", "crossover". Distinct from `adopt` (sets up a vault), from `distill` (records a session in one vault), and from `propose` (sends a new engine idea upstream, not a page). NOT for one vault on two machines (that is git), and NOT for an external repo (`ingest`).
+description: This skill should be used to move or copy pages (memory notes, projects, comparisons, and repo pages) from one wiki vault to another vault on a different machine that never shares a checkout with it, such as from a work vault to a personal one. The pages travel as text that the user copies and pastes, one block for each page, with a sha256 for each. The originals are removed only after a receipt from the other side matches, and each `[[slug]]` link to them becomes a tombstone. Use it on either side: to export, to import a pasted block, or to finalize with a receipt. Triggers: "move this note to my personal vault", "migrate these pages to the other vault", "export this for my personal wiki", "import this crossover block", "finalize the crossover", "here is the receipt", "crossover". Distinct from `adopt` (sets up a vault), from `distill` (records a session in one vault), and from `propose` (sends a new engine idea upstream, not a page). NOT for one vault on two machines (that is git), and NOT for an external repo (`ingest`).
 status: active
 summary: "migrate vault items to a vault on another machine over copy-paste — one block per page — with sha256-verified soft-delete + tombstone sweep."
 updated: 2026-12-31
@@ -43,7 +43,7 @@ Read each page, and put it in one group:
 
 **Give the user one block at a time, and never join them.** Pastes lose text by their total size: blocks of several pages lost some, and blocks of one page did not. `--bundle` makes a single block, for a small batch or for a script.
 
-**To send one block again,** give the same list of paths, so that the batch keeps its identity:
+**To send one block again,** give the same list of paths, so that the batch keeps its identity, and `--copy` again if it was a copy:
 
 ```bash
 "${CLAUDE_SKILL_DIR}"/../../bin/crossover.sh export --vault "$WIKI_PATH" --batch <id> --block 2 \
@@ -64,6 +64,7 @@ Each run prints a receipt for the whole batch:
 |---|---|
 | `status all-verified` | give this one to the user, for the origin |
 | `missing` or `hash-mismatch` | ask the origin for only those blocks (`--block N`), and import them. The rest stays verified, except a page that was edited since: that one needs its new block, with `--overwrite` |
+| `write-failed` | the page could not be written here. Fix the cause, such as a read-only folder, and import that block again |
 | `exists-skipped` | a different page is already at that path. Compare the two, and ask the user. `--overwrite` replaces the page here |
 
 **Never hand back a receipt that says `incomplete`.**
