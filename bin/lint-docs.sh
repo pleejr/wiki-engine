@@ -455,7 +455,20 @@ for f in "$ROOT"/skills/*/SKILL.md; do
   fail=1
 done
 
+# 14. no workflow file is over GitHub's size limit ----------------------------------------
+# GitHub runs no job for a workflow file over 500 KB. It records one failed run under the
+# file's name, and a pull request gets no checks at all, so CI itself can never report it:
+# this check only helps where it is run before the push.
+for f in "$ROOT"/.github/workflows/*.yml; do
+  [ -f "$f" ] || continue
+  size="$(wc -c < "$f" | tr -d ' ')"
+  [ "$size" -gt 512000 ] || continue
+  echo "lint-docs: .github/workflows/$(basename "$f") is $size bytes, and GitHub runs no job for one over 512000" >&2
+  echo "lint-docs:   move a step's body into .github/scripts/, as crossover-finalize.sh is" >&2
+  fail=1
+done
+
 if [ "$fail" -eq 0 ]; then
-  echo "lint-docs: all skills documented; no stale doc references in USAGE/SCHEMA/README, bare or path-shaped; no hardcoded boundary values; worktree skills name canonical for ignored state; every vault walk uses the shared exclusion; every documented hook states a timeout; every defect-report template relates Expected to the fix on both surfaces; every skill description fits the router's cut; every references/ file is linked from its skill; skill bodies reach bin/ through their own directory; plugin pins, hooks and CHANGELOG agree; worktree skills route a pull-request vault around integrate; every skill name starts with an approved verb"
+  echo "lint-docs: all skills documented; no stale doc references in USAGE/SCHEMA/README, bare or path-shaped; no hardcoded boundary values; worktree skills name canonical for ignored state; every vault walk uses the shared exclusion; every documented hook states a timeout; every defect-report template relates Expected to the fix on both surfaces; every skill description fits the router's cut; every references/ file is linked from its skill; skill bodies reach bin/ through their own directory; plugin pins, hooks and CHANGELOG agree; worktree skills route a pull-request vault around integrate; every skill name starts with an approved verb; no workflow file is over the size GitHub runs"
 fi
 exit "$fail"

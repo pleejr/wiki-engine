@@ -24,6 +24,7 @@ Minor — a page moved between vaults is deleted only when its text really arriv
 ### Tests
 - A new CI step covers the crossover cases above. It is red against 3.13.0.
 - `evals/trigger-sets/` holds one set of prompts per skill, for a test of its description.
+- `lint-docs.sh` fails on a workflow file over 512000 bytes. GitHub runs no job for one, so CI cannot report it. The guard on the global git config also reads `.github/scripts/`.
 - The check for the stash warning no longer fails at random when a pipe closes early.
 
 ## [3.13.0] — 2026-12-01

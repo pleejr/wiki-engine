@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run by the "Crossover finalize" step of ci.yml, from the repository root. It is a file of its
-# own because GitHub starts no run at all for a workflow file over 500 KB.
+# own because GitHub runs no job for a workflow file over 500 KB: it records one failed run
+# under the file's name, and a pull request gets no checks at all.
 #
 # chk evals its test, so shellcheck cannot see the variables a quoted test reads.
 # shellcheck disable=SC2034
