@@ -483,6 +483,10 @@ do_finalize() {
       [[ "${rp[$i]}" == "$rel" && "${rs[$i]}" == "$h" && "${rr[$i]}" == "written" ]] && ok=1
     done
     [[ $ok -eq 1 ]] || die "REFUSING TO DELETE: $rel not confirmed written in receipt"
+    # The receipt vouches for what was SENT. A page edited since then holds text that the
+    # destination never got, and it may be uncommitted, so no history would keep it.
+    [[ ! -e "$VAULT/$rel" || "$(sha256 "$VAULT/$rel")" == "$h" ]] \
+      || die "REFUSING TO DELETE: $rel changed after it was exported — export it again, and import it with --overwrite"
   done < "$out"
 
   if [[ $ASSUME_YES -eq 0 ]]; then
@@ -497,14 +501,18 @@ do_finalize() {
     rm -f "$VAULT/$rel"
     # tombstone sweep: [[slug]] -> slug (migrated -> <dest>, <date>), never silent.
     # '#' delimiter so the '/' in <dest> (org/repo) can't break the s-command.
-    local today marker; today="$(date -u +%Y-%m-%d)"
-    marker="$slug (migrated -> $dest, $today)"
+    local today marker re; today="$(date -u +%Y-%m-%d)"
+    marker="(migrated -> $dest, $today)"
+    marker="$(sed 's/[&\\#]/\\&/g' <<<"$marker")"          # literal in the replacement
+    re="$(sed 's/[][\\.*^$+?(){}|#]/\\&/g' <<<"$slug")"    # literal in the pattern
     # shellcheck disable=SC2046  # word splitting intended below: the lib returns a list of --exclude-dir= flags
     while IFS= read -r f; do
       [[ -n "$f" ]] || continue
-      sed -i.bak -E "s#\[\[$slug\]\]#$marker#g" "$f"
+      # A labelled link keeps its label; a link to a heading keeps the slug.
+      sed -i.bak -E -e "s#\[\[$re(\#[^]|]*)?\|([^]]*)\]\]#\2 $marker#g" \
+                    -e "s#\[\[($re)(\#[^]|]*)?\]\]#\1 $marker#g" "$f"
       rm -f "$f.bak"; touched+=("$f")
-    done < <(grep -rl --include='*.md' $(vault_grep_excludes) "\[\[$slug\]\]" "$VAULT" 2>/dev/null || true)
+    done < <(grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re(#[^]|]*)?(\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
   done < "$out"
 
   # record what happened, mark the ledger finalized
