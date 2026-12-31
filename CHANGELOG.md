@@ -4,6 +4,29 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 
 **What gets a tag:** the engine is consumed by *installing a tag* (the plugin marketplace pins the latest release tag, and a vault's `.engine-version` names the tag its CI checks out), so tag + release **only** when a change touches what a consumer runs — `skills/`, `bin/`, `hooks/`, `SCHEMA.md`, `scaffold/`, the `CLAUDE.md` router (`LICENSE`/legal too). **Docs-only** changes (`README`, `USAGE`, comments, this file's prose) land on `main` **untagged** and ride along under `## [Unreleased]` into the next functional release.
 
+## [3.14.0] — 2026-12-31
+
+Minor — a page moved between vaults is deleted only when its text really arrived.
+
+### Fixed
+- **`crossover.sh finalize` could delete text that the destination never got** (data-loss). `import` reported a page as `written` without checking that it was. It did so after a failed write, for a page cut off at a byte that is not UTF-8 (macOS `sed`), for an older block pasted after a newer export, for a paste that mixed two exports, and for a page that had since left the destination. `finalize` compared the receipt with the export ledger and never with the page, so an edit made after the export was deleted unsent. `import` now reports `written` only while the page is there and was written from the text that the batch carries, and has a new status `write-failed`. A paste that mixes two exports is refused before the first write. `finalize` refuses when a page changed after its export, and names every such page.
+- **`finalize` left links dangling.** Only a bare `[[slug]]` became a tombstone. A link with a label, to a heading, to a block, or inside a table now does too, and so does one in a file that is not valid UTF-8.
+- **An interrupted `finalize` can be run again.** All pages are removed before the first link is rewritten.
+- **A copy batch sent again without `--copy` turned into a move** (data-loss). `export` now refuses it.
+- **`engine-proposal.sh push` promised a public fork that it never makes.** Without write access it stops before anything is published, and now says only that.
+
+### Changed
+- **All 13 skill texts are rewritten,** shorter in total and with each command checked against its script. Every rule that was left out is named in the pull request. The descriptions of `ingest` and `verify` are unchanged.
+- `onboard` and `verify` name the session worktree for each check. Run from elsewhere, those checks read the main checkout, or changed it.
+- `wiki-context` compares the tag alone for a repo page whose `ref` is a tag, as `upkeep.sh` does. It used to refresh such a page whenever the sha had moved.
+- `adopt` checks a wired machine with all three `--wire-*` flags. Without them it could answer that nothing was left to do.
+
+### Tests
+- A new CI step covers the crossover cases above. It is red against 3.13.0.
+- `evals/trigger-sets/` holds one set of prompts per skill, for a test of its description.
+- `lint-docs.sh` fails on a workflow file over 512000 bytes. GitHub runs no job for one, so CI cannot report it. The guard on the global git config also reads `.github/scripts/`.
+- The check for the stash warning no longer fails at random when a pipe closes early.
+
 ## [3.13.0] — 2026-12-01
 
 Minor — the vault's git dir and session worktrees are kept out of cloud file sync on macOS.

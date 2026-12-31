@@ -1,0 +1,13 @@
+[
+  {"query": "Mine the vault for skill candidates.", "should_trigger": true},
+  {"query": "What should I turn into a skill?", "should_trigger": true},
+  {"query": "Have I done this enough times to encode it as a skill?", "should_trigger": true},
+  {"query": "Find the skills hiding in my notes.", "should_trigger": true},
+  {"query": "Catch up on the skills I never wrote.", "should_trigger": true},
+  {"query": "Look through my memory notes for procedures that I keep repeating.", "should_trigger": true},
+  {"query": "Write a skill that rotates log files.", "should_trigger": false},
+  {"query": "My skill doesn't trigger. Fix its description.", "should_trigger": false},
+  {"query": "Wrap up the session and save what we learned.", "should_trigger": false},
+  {"query": "Which notes mention DNS?", "should_trigger": false},
+  {"query": "Which of my installed skills are the slowest?", "should_trigger": false}
+]

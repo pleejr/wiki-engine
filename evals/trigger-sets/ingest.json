@@ -1,0 +1,12 @@
+[
+  {"query": "Ingest this repo into the wiki.", "should_trigger": true},
+  {"query": "Document this repository in the vault.", "should_trigger": true},
+  {"query": "The vault's page for the parser repo is stale. Refresh it.", "should_trigger": true},
+  {"query": "Create a repo page for this codebase in my vault.", "should_trigger": true},
+  {"query": "The recorded sha on the billing repo page is behind HEAD. Bring the page up to date.", "should_trigger": true},
+  {"query": "Is the repo page for the parser still accurate? Confirm it against the code.", "should_trigger": false},
+  {"query": "Write a README for this repository.", "should_trigger": false},
+  {"query": "Load what the vault knows about the parser repo.", "should_trigger": false},
+  {"query": "Seed my empty vault from everything I have on this machine.", "should_trigger": false},
+  {"query": "Summarize how this function works.", "should_trigger": false}
+]

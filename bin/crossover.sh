@@ -134,6 +134,10 @@ do_export() {
 
   mkdir -p "$VAULT/$LEDGER_DIR"
   local ledger="$VAULT/$LEDGER_DIR/$BATCH.outbound"
+  # A copy sent again without --copy would turn into a move, and finalize would delete it.
+  if [[ $COPY -eq 0 && -f "$ledger" ]] && awk -F'\t' '$3=="copy"{f=1} END{exit !f}' "$ledger"; then
+    die "batch $BATCH was exported with --copy — pass --copy again, or use a new batch id for a move"
+  fi
   : > "$ledger"
 
   # the ledger is the batch's identity at the origin — always the full item list,
@@ -238,10 +242,16 @@ do_import() {
     done
     a_paths+=("$p"); a_shas+=("$s"); a_status+=("$st")
   }
-  status_of() {  # path -> status, empty if never seen
-    local p="$1" i=0 n=${#a_paths[@]}
+  # `written` counts only for the text this batch now carries, and only while the page is
+  # there. A later export may hold a newer version, and a page may have left again since.
+  status_of() {  # path sha -> status, empty if never seen
+    local p="$1" s="$2" i=0 n=${#a_paths[@]}
     while (( i < n )); do
-      [[ "${a_paths[$i]}" == "$p" ]] && { printf '%s' "${a_status[$i]}"; return 0; }
+      if [[ "${a_paths[$i]}" == "$p" ]]; then
+        if [[ "${a_status[$i]}" == written && ( "${a_shas[$i]}" != "$s" || ! -f "$VAULT/$p" ) ]]; then printf missing
+        else printf '%s' "${a_status[$i]}"; fi
+        return 0
+      fi
       i=$((i+1))
     done
   }
@@ -276,18 +286,25 @@ do_import() {
         # carries its origin boundary, which lint's boundary-match gate reports at the
         # next write — visible, instead of silent.
         if [[ -n "$DEST_BOUNDARY" ]]; then
-          sed -E "s/^(boundary:[[:space:]]*)[a-z][a-z0-9-]*/\\1$DEST_BOUNDARY/" "$tmp" > "$out"
+          LC_ALL=C sed -E "s/^(boundary:[[:space:]]*)[a-z][a-z0-9-]*/\\1$DEST_BOUNDARY/" "$tmp" > "$out" || status="write-failed"
         else
-          cat "$tmp" > "$out"
+          cat "$tmp" > "$out" || status="write-failed"
         fi
-        if [[ -e "$abs" ]] && cmp -s "$abs" "$out"; then
+        if [[ -n "$status" ]]; then :
+        elif [[ -e "$abs" ]] && cmp -s "$abs" "$out"; then
           status="written"          # already landed byte-identical: a re-paste is idempotent
         elif [[ -e "$abs" && $OVERWRITE -eq 0 ]]; then
           status="exists-skipped"
         else
-          mkdir -p "$(dirname "$abs")"
-          cat "$out" > "$abs"
-          status="written"
+          # Written beside the page and renamed, so a write that stops halfway leaves the page
+          # that was there, and never half a page.
+          if mkdir -p "$(dirname "$abs")" && [[ ! -d "$abs" ]] && cat "$out" > "$abs.part" \
+             && cmp -s "$out" "$abs.part" && mv -f "$abs.part" "$abs"; then
+            status="written"
+          else
+            status="write-failed"
+            rm -f "$abs.part"
+          fi
         fi
       fi
     fi
@@ -306,7 +323,14 @@ do_import() {
     c_paths=(); c_shas=()
   }
 
-  local t
+  # Pages are written while the paste is read, so a paste that mixes two exports is refused
+  # before the first write.
+  local t stream; stream="$(mktemp)" || die "no temporary file"
+  cat > "$stream"
+  for key in batch bundle; do
+    (( $(tr -d '\r' < "$stream" | awk -v k="$key" '{$1=$1} $1==k && !s[$0]++ {n++} END{print n+0}') <= 1 )) \
+      || { rm -f "$stream"; die "blocks in this paste carry different $key values — import them separately; nothing was written"; }
+  done
   while IFS= read -r line; do
     # trim surrounding whitespace before matching: a chat client that indents or
     # pads the pasted block must not hide a marker or a header key (payload lines
@@ -350,7 +374,8 @@ do_import() {
           esac
         fi ;;
     esac
-  done
+  done < "$stream"
+  rm -f "$stream"
   flush_item
   [[ -n "$batch" ]] || die "input is not a $PROTO export block"
 
@@ -391,7 +416,7 @@ do_import() {
   local verified=() st all_ok=1 outstanding=()
   : > "$ledger"
   for (( i=0; i<${#m_paths[@]}; i++ )); do
-    st="$(status_of "${m_paths[$i]}")"; [[ -n "$st" ]] || st="missing"
+    st="$(status_of "${m_paths[$i]}" "${m_shas[$i]}")"; [[ -n "$st" ]] || st="missing"
     printf '%s\t%s\t%s\n' "${m_paths[$i]}" "${m_shas[$i]}" "$st" >> "$ledger"
     if [[ "$st" == "written" ]]; then
       verified+=("${m_shas[$i]}")
@@ -408,7 +433,7 @@ do_import() {
   printf 'dest %s\n' "$(vault_id)"
   printf 'bundle %s\n' "$got_bundle"
   for (( i=0; i<${#m_paths[@]}; i++ )); do
-    st="$(status_of "${m_paths[$i]}")"; [[ -n "$st" ]] || st="missing"
+    st="$(status_of "${m_paths[$i]}" "${m_shas[$i]}")"; [[ -n "$st" ]] || st="missing"
     printf '##ITEM path %s status %s sha256 %s\n' "${m_paths[$i]}" "$st" "${m_shas[$i]}"
   done
   local ok=0
@@ -442,6 +467,8 @@ do_finalize() {
   local line key val batch="" dest="" r_bundle="" status=""
   local -a rp rs rr
   while IFS= read -r line; do
+    # as import does: a chat client may indent or pad the pasted lines
+    line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
     case "$line" in
       "##$PROTO RECEIPT") : ;;
       "##END") break ;;
@@ -476,14 +503,20 @@ do_finalize() {
     die "REFUSING TO DELETE: receipt status is '$status', not 'all-verified'"
   fi
   # every ledger item must be present + written in the receipt
-  local rel h ok
+  local rel h ok changed=()
   while IFS=$'\t' read -r rel h _; do
     ok=0; local i
     for i in "${!rp[@]}"; do
       [[ "${rp[$i]}" == "$rel" && "${rs[$i]}" == "$h" && "${rr[$i]}" == "written" ]] && ok=1
     done
     [[ $ok -eq 1 ]] || die "REFUSING TO DELETE: $rel not confirmed written in receipt"
+    # The receipt vouches for what was SENT. A page edited since then holds text that the
+    # destination never got, and it may be uncommitted, so no history would keep it.
+    [[ ! -e "$VAULT/$rel" || "$(sha256 "$VAULT/$rel")" == "$h" ]] || changed+=("$rel")
   done < "$out"
+  if (( ${#changed[@]} )); then
+    die "REFUSING TO DELETE: changed after the export: ${changed[*]} — export the batch again with the same full list of paths, and import the blocks of these pages with --overwrite"
+  fi
 
   if [[ $ASSUME_YES -eq 0 ]]; then
     printf 'crossover: bundle verified. Deleting %d item(s) of batch %s and sweeping references.\n' \
@@ -491,20 +524,30 @@ do_finalize() {
   fi
 
   # soft-delete: remove files; the caller commits the removal (history retains them)
-  local slug touched=()
+  local slug touched=() d=$'\001'
+  # Every page goes first: a sweep of a page still in the batch would change its hash, and an
+  # interrupted run could then not be repeated.
+  while IFS=$'\t' read -r rel h _; do
+    rm -f "$VAULT/$rel" || die "could not remove $rel — fix that, and run finalize again with the same receipt"
+  done < "$out"
   while IFS=$'\t' read -r rel h _; do
     slug="$(basename "$rel" .md)"
-    rm -f "$VAULT/$rel"
     # tombstone sweep: [[slug]] -> slug (migrated -> <dest>, <date>), never silent.
-    # '#' delimiter so the '/' in <dest> (org/repo) can't break the s-command.
-    local today marker; today="$(date -u +%Y-%m-%d)"
-    marker="$slug (migrated -> $dest, $today)"
+    # A control character as the delimiter: <dest> (org/repo) holds '/', and a link '#' and '|'.
+    local today marker re; today="$(date -u +%Y-%m-%d)"
+    marker="(migrated -> $dest, $today)"
+    marker="$(sed 's/[&\\]/\\&/g' <<<"$marker")"          # literal in the replacement
+    re="$(sed 's/[][\\.*^$+?(){}|]/\\&/g' <<<"$slug")"    # literal in the pattern
     # shellcheck disable=SC2046  # word splitting intended below: the lib returns a list of --exclude-dir= flags
     while IFS= read -r f; do
       [[ -n "$f" ]] || continue
-      sed -i.bak -E "s#\[\[$slug\]\]#$marker#g" "$f"
+      # A labelled link keeps its label; a link to a heading (#) or a block (^) keeps the slug.
+      # Inside a table the pipe before the label is escaped.
+      # LC_ALL=C: one byte that is not valid UTF-8 would stop sed on macOS.
+      LC_ALL=C sed -i.bak -E -e "s$d\[\[$re([#^]([^]|\\]|\\\\[^]|])*)?\\\\?\|([^]]*)\]\]$d\3 $marker${d}g" \
+                    -e "s$d\[\[($re)([#^][^]|]*)?\]\]$d\1 $marker${d}g" "$f" || die "could not rewrite the links in $f — make it writable, and run finalize again with the same receipt"
       rm -f "$f.bak"; touched+=("$f")
-    done < <(grep -rl --include='*.md' $(vault_grep_excludes) "\[\[$slug\]\]" "$VAULT" 2>/dev/null || true)
+    done < <(LC_ALL=C grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re([#^][^]|]*|\\\\)?(\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
   done < "$out"
 
   # record what happened, mark the ledger finalized

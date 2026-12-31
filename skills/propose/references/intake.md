@@ -1,61 +1,45 @@
-# propose — the intake design pass
+# Reviewing a proposal before you build it
 
-Read from `SKILL.md` §6 when a proposal touches a wire/file format, an on-disk contract, a safety gate, or flips a default. The body carries the commands and the hard rules; this file carries the review method and the history that produced it.
+`SKILL.md` step 6 has the commands and the hard rules. Use this review when the change touches a file format, something that is kept on disk, a safety gate, or a default.
 
-## Three failure modes of a defect report, all seen here
+## Read a report as four separate claims
 
-**If it is a DEFECT report (§1b), reproduce before designing anything.** Three failure modes, all seen here:
+They arrive in one voice, so trust in one carries over to the others. Check each by itself:
 
-- **The bug may already be gone.** A defect can be fixed *incidentally* by unrelated work while its report stays open, because the change that fixed it never cited it. Reproduce at current `HEAD` first. If it no longer reproduces, the work is not "close it" — it is **find the commit that fixed it and pin it with a regression test**, because a fix nobody aimed at is exactly the one no test covers. Then close it, citing both.
-- **The reporter's suggested fix may be wrong while the bug is real.** Treat it as a hypothesis. Judge it against the *observation*, never adopt it because the report sounded confident. One filed prescription in this engine's history would have rejected payloads that were provably intact.
-- **The reported symptom may not be the defect.** Reproduce, then find the mechanism; report and mechanism agree less often than they appear to. Only once you have the mechanism is the shape decision a design question at all.
-
-## The four separable claims
-
-**Read the report as FOUR separable claims, and check each on its own.** They arrive as one message and read as one voice, so belief in the half the reporter can see carries into the half they cannot. Each part fails in its own direction:
-
-| part | what it is | how it fails |
+| Part | What it is | How it fails |
 |---|---|---|
-| **Observation** | what they saw | usually right — they hit it |
-| **Mechanism** | why they think it happens | a hypothesis written by someone who stopped investigating |
-| **Expected** | the behaviour they want | the most reliable part, and the least read |
-| **Acceptance criteria** | what "done" means | prescription wearing neutral clothes |
+| **Observation** | what they saw | usually right, since they met it |
+| **Mechanism** | why they think it happens | a guess, made where they stopped looking |
+| **Expected** | the behavior that they want | the most reliable part, and the least read |
+| **Acceptance criteria** | what "done" means | often a prescription in neutral words |
 
-Two consequences worth stating, because both have decided a shape here:
+- **The symptom may not be the defect.** Reproduce it, then find the mechanism. Only then is the shape of the fix a design question.
+- **Try to disprove each acceptance criterion.** "X would happen without Y" can be checked. One such criterion was simply false, and building for it would have added a mechanism to guarantee what already held. **Something that already holds gets a regression test, not machinery.** Write down that you rejected the criterion and why, or the next reader will take the gap for an oversight.
+- **If the fix cannot produce the Expected, the Expected wins,** and the design question is settled.
+- **An alternative that the reporter declined is still open to you.** They declined it without seeing the internals.
 
-- **An acceptance criterion is a claim about the system — go falsify it.** "X would happen if we don't do Y" is checkable, and one such criterion, flagged by its reporter as the part most likely to be dropped, was simply **false**; building to it would have added a mechanism to guarantee a property that already held. A property that already holds gets a **regression test, not machinery** — and say in the record that you rejected it and why, or the next reader re-derives the same fear and reads the absence as an oversight.
-- **Check the Expected clause against the suggested fix.** They can contradict each other, and when they do the Expected wins — it is the behaviour actually wanted, while the fix is a guess at how to reach it. If the suggested fix *cannot produce* the stated Expected, the report has settled its own design question and what looks like a fork is not one. A reporter naming an alternative and declining it is not a prohibition either; they declined it from outside the internals.
+A different shape needs a technical reason, never a cosmetic one. Record it in `reason:`, so that it travels back.
 
-Deviating from a specified shape still needs a technical reason, never a cosmetic one — but "your stated Expected is unreachable by your stated fix" is one. Record it in the outcome's `reason:` so it travels back to the reporter.
+## The design review
 
-A defect that reproduces and has an obvious, contained fix does **not** need the full design pass below — go fix it, with a test that fails first.
+If your session lists a skill for critical review, such as `scrutinize`, use it. The engine depends on none. Otherwise go through this list. Each line is a gap that a real proposal had:
 
-## How to review — the checklist
+- **The receiver:** what must the other end know that the proposal never names, such as an identity, an order, or the size of the whole?
+- **Repeats, wrong order, and partial arrival:** can a step run twice? Does running it again make something good worse? A repair that harms on a retry is worse than the fault.
+- **Damage to the new data itself:** if the added field is broken or missing, does the gate still refuse?
+- **What is already in flight:** what happens to files made by the last version?
+- **Evidence:** does it support the proposed axis? A failure caused by total size is not fixed by a limit for each item.
+- **Defaults:** what does the default do afterwards, and does the way out keep the old behavior?
+- **Criteria that nobody can check** as they are written.
 
-**How to review.** Use a rigorous critique skill if this vault has one installed — check `${CLAUDE_CONFIG_DIR:-~/.claude}/skills/scrutinize` (this vault's is `scrutinize`; a vault may install it under another name, and the engine depends on none of them):
+## The diff review, before you push
 
-```bash
-[ -e "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/scrutinize" ] && echo "review skill available" || echo "use the checklist below"
-```
+The design review and its criteria come from the design, so neither can see a defect outside it, and nor can tests written from them. In one case the design was sound and every criterion passed, while the code moved a cache during a mere *probe* for a library that was not there. Only reading the diff shows that.
 
-If none is installed, do the pass inline against this checklist — it is deliberately generic, and each line is a gap a real proposal has actually shipped with:
+- **Use the host's diff review,** such as `/code-review`. A design review on a plain diff gives you remarks about architecture where you need a look at each line.
+- **Run it** when the change touches something kept on disk, a safety gate, or a default, or has effects on files or the network. Skip it for docs, comments, and skill text.
+- **Put its findings in the project's Key decisions,** the rejected ones too.
 
-- **Missing receiver state** — what must the *other* end know that the proposal never names? (identity, ordering, the shape of the whole from one part)
-- **Repeat / out-of-order / partial arrival** — is the operation idempotent? Does replaying a step *regress* something already good? A repair path that degrades on retry is worse than the failure it repairs.
-- **The new metadata's own failure** — if the field the design adds is itself damaged or absent, does the gate still fail closed, or does it silently trust the damage?
-- **Backwards compatibility** — what happens to artifacts already in flight from the previous version?
-- **Evidence vs mechanism** — does the cited evidence actually support the proposed axis? (a volume-driven failure is not fixed by a per-item size threshold)
-- **Defaults + capability** — what does the *default* do after the change, and does the escape hatch preserve the old behavior rather than remove it?
-- **Unverifiable criteria** — which acceptance criteria can't be mechanically checked as written?
+## Why the place of the `Proposal:` line does not matter
 
-## Why `Proposal:` placement no longer matters
-
-This used to require the final paragraph, and that requirement was itself the bug: GitHub appends a `---------` + `Co-authored-by:` footer to a squash body, so the slug the author put last stopped being last, `%(trailers)` returned nothing, and lint failed **after** the merge — when the only remedy is rewriting published history. Following the instructions was what produced the rejected state.
-
-## The diff-review gate
-
-**Then review the diff, before you push.** The design pass above and the acceptance criteria it produces are both derived from the *design* — so a defect that lives outside the design's frame is invisible to both, and to the tests you wrote from those criteria. Reading the change as written is the only layer that catches it. The worked example is this gate's own first use: the reviewed design was sound and every acceptance criterion passed, while the implementation ran its cache-migration side effect during a *probe* for a library that wasn't installed — outside the design's frame, so nothing upstream could have seen it.
-
-- **Use the host's diff-review tool** (in Claude Code, `/code-review`) — a line-level pass over the working diff. Reach for the design-critique skill only when the change is design-shaped; on a plain diff it produces architecture commentary where you want line-level scrutiny.
-- **Gated like the design pass, for the same reason** — run it when the change touches an on-disk contract, a safety gate, or a default, or when it has filesystem/network side effects; skip it for docs, comments, and skill text. Deterministic checks (CI) already cover the mechanical layer; this is a gate on expensive-to-revise code, not a tax on every commit.
-- **Findings go where the design findings went** — the project's Key decisions, accepted and rejected, so the next build inherits the reasoning.
+It once had to be in the last paragraph. GitHub adds a footer to a squashed commit, so the line stopped being last, and the lint failed after the merge, when only rewriting history could fix it. Now the literal line counts wherever it stands.

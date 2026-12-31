@@ -1,37 +1,53 @@
 ---
 name: update
-description: This skill should be used to bring the wiki-engine current on THIS machine and in its vault — report engine freshness (doctor.sh), offer to update the plugin and record the new release in the vault (update.sh, on confirmation only), and converge machine wiring (wire-machine.sh). Engine-only and generic: it never touches a consumer's separate skill plugins. Run it at session start when the banner flags the engine stale, or any time to verify. Triggers: "/update", "catch up the engine", "am I on the latest engine", "converge this machine", "update the engine". Distinct from `distill` (which curates vault *content*) and from the `plugin-updates` plugin (which reports any installed plugin behind its latest release at session start) — this converges the engine loop only, including the vault record `plugin-updates` never touches.
+description: This skill should be used to bring the wiki-engine up to date on THIS machine and in its vault — it reports the running release against the latest, offers the plugin update and records the new release in the vault once the user agrees, and converges the machine's wiring. Run it when the session banner says that the engine is stale, or at any time to check. Triggers: "/update", "catch up the engine", "am I on the latest engine", "converge this machine", "update the engine", "update the wiki engine", "the banner says the engine is stale". Distinct from `adopt` (first setup on a machine), from `distill` (the vault's content), from `release` (cuts an engine release), and from the `plugin-updates` plugin (reports any installed plugin that is behind) — this covers the engine only, with the vault's own record of its release. NOT for a repo page that is stale (`ingest`), and NOT for other plugins.
 status: active
 summary: engine-only catch-up — report freshness, offer the plugin update and record the release in the vault, converge wiring.
-updated: 2026-09-22
+updated: 2026-12-31
 ---
 
-# update — bring this machine's wiki-engine current
+# Bring the engine up to date
 
-Converge the wiki-engine loop on this machine, low-friction and safe. The engine arrives as the `wiki-engine` Claude Code plugin; the vault records the release it needs in `.engine-version`, which its CI checks out. Everything here is **deterministic** — `doctor.sh`, `update.sh`, `wire-machine.sh` — and **never** spawns `claude`. Requires `$WIKI_PATH`.
+The engine is the `wiki-engine` plugin. The vault records the release that it needs in `.engine-version`, and its CI checks out that release. This skill moves both. It needs `$WIKI_PATH`, runs only the engine's own scripts, and never starts `claude`. **It never touches another plugin.**
 
-## 1. Report freshness
-Run `"${CLAUDE_SKILL_DIR}"/../../bin/doctor.sh` — the running release vs the latest tag, RAG deps, embedding model. Reports only.
+## 1. Report
 
-## 2. Offer the update (only if behind)
-If `doctor` shows a newer release, **ask the user** before updating. On confirmation, **run** the command `doctor` printed on its `to update:` line — everything before `, then update.sh` — verbatim, with Bash — do not restate it from memory. It is not always `claude plugin update wiki-engine@wiki-engine`: when this machine's marketplace is a **directory** source, that command reads a local clone and answers *already at the latest version* however many releases have shipped, so the line leads with the `git pull` that makes it mean anything. It is a `claude plugin` CLI call, not an agent session, so it spawns nothing. If it fails (a dirty or diverged clone, no network), show the error and stop.
-
-Then, **in this same session**, record the release in the vault:
 ```sh
-"${CLAUDE_SKILL_DIR}"/../../bin/update.sh
+"${CLAUDE_SKILL_DIR}"/../../bin/doctor.sh
 ```
-This session's skill path still names the release it started on, so `update.sh` reads the host's plugin registry and, when a newer release is installed, hands off to that release's `update.sh` (it prints `continuing with vX.Y.Z`) and moves the engine pointer the vault's pre-commit follows. It writes `.engine-version`, runs adoption, re-syncs the RAG venv, advances the engine's repo page provenance and regenerates the skills catalog, staging what it writes (in your worktree; a gated canonical checkout gets the rerun command instead). It refuses a MAJOR difference — that needs the reviewed migration in the CHANGELOG. If it records the OLD release instead, the handoff could not read the registry: tell the user to restart and rerun it. Then remind the user to review the CHANGELOG, commit, and **restart Claude Code** so the new skills and hooks load — the only step that needs a new session.
 
-## 3. Converge machine wiring
+It compares the running release with the latest tag, and checks the recall dependencies and the embedding model. It changes nothing. Exit 1 means that something is behind, and exit 2 that it could not check, for example offline.
+
+## 2. Update, if the user agrees
+
+If a newer release exists, **ask first**. One yes covers the plugin update and `update.sh`.
+
+1. **Run the command from the `to update:` line, up to `, then update.sh`, exactly as printed.** Do not write it from memory. On a machine whose marketplace is a local folder, it starts with a `git pull`. Without that, the plugin command answers `already at the latest version` for ever.
+2. **If it fails,** show the error and stop. A clone with local changes, a clone that has diverged, and no network are the usual reasons.
+3. **In this same session,** record the release in the vault:
+
+   ```sh
+   "${CLAUDE_SKILL_DIR}"/../../bin/update.sh
+   ```
+
+This session still runs the old release, so the script hands over to the new one, and says `continuing with vX.Y.Z`. It writes `.engine-version`, runs adoption, brings the recall environment up to date, updates the engine's own repo page, and regenerates the skills catalog. It stages all that and commits nothing.
+
+| It says | Do |
+|---|---|
+| a command to run from a worktree | the vault refuses commits in its main checkout. Run that command |
+| a MAJOR difference | stop. The CHANGELOG describes a migration that the user has to review |
+| it recorded the OLD release | it could not read the plugin registry. The user restarts, and you run it again |
+
+**Then remind the user** to read the CHANGELOG, to commit, and to **restart Claude Code**. Only a new session loads the new skills and hooks.
+
+## 3. Converge the wiring
+
 ```sh
 "${CLAUDE_SKILL_DIR}"/../../bin/wire-machine.sh --wiki "$WIKI_PATH" --check
 ```
-If it reports pending, run it again without `--check`. Add-only and idempotent — it checks the plugin is enabled and the vault is on 2.x, ensures the wiring flags you pass (`--wire-env`, `--wire-claude-md`, `--wire-statusline`), provisions `.rag`, and runs vault adoption.
 
-## 4. Report + hand off
-Summarize what changed (release, `.engine-version`, wiring). Remind: session *content* is `distill`'s job. This verb keeps the **engine** current.
+If changes are pending, run it without `--check`. It only adds, so it needs no question. It also checks that the plugin is enabled and that the vault is on 2.x, sets up recall, and runs adoption. `--wire-env`, `--wire-claude-md`, and `--wire-statusline` are checked only when they are given.
 
-## Rules
-- Deterministic engine tools only; never spawns `claude`. The *skill* stays **in-session / on-demand** (or banner-nudged): updating is a judgement call the operator confirms, and `doctor.sh`'s report is advice, not an instruction to apply.
-- **Ask before updating** — one confirmation covers the plugin update and `update.sh`; the wiring converge is add-only and safe to just run.
-- **Engine-only** — never touch a consumer's other plugins; that separation keeps the engine generic and shareable.
+## 4. Report
+
+Say what changed: the release, `.engine-version`, and the wiring. The session's content is a job for `distill`.

@@ -1,0 +1,14 @@
+[
+  {"query": "I found a bug in the wiki engine. Report it upstream.", "should_trigger": true},
+  {"query": "Propose this upstream: the banner should show the branch.", "should_trigger": true},
+  {"query": "This should live in the engine, not in my vault.", "should_trigger": true},
+  {"query": "Did my proposal ship?", "should_trigger": true},
+  {"query": "Should I fix this in engine/ directly?", "should_trigger": true},
+  {"query": "Intake this proposal.", "should_trigger": true},
+  {"query": "Check my outbox against the engine.", "should_trigger": true},
+  {"query": "Drain the whole proposal queue until it's empty.", "should_trigger": false},
+  {"query": "Record this decision in my vault.", "should_trigger": false},
+  {"query": "Move this note to my other vault.", "should_trigger": false},
+  {"query": "Open a bug report on the React repository.", "should_trigger": false},
+  {"query": "Cut an engine release.", "should_trigger": false}
+]

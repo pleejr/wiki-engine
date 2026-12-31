@@ -1,0 +1,14 @@
+[
+  {"query": "Catch up the engine.", "should_trigger": true},
+  {"query": "Am I on the latest engine?", "should_trigger": true},
+  {"query": "Converge this machine.", "should_trigger": true},
+  {"query": "Update the wiki engine.", "should_trigger": true},
+  {"query": "The banner says the engine is stale.", "should_trigger": true},
+  {"query": "/update", "should_trigger": true},
+  {"query": "Are any of my plugins out of date?", "should_trigger": false},
+  {"query": "Cut a new release of the engine.", "should_trigger": false},
+  {"query": "Update the project page with today's progress.", "should_trigger": false},
+  {"query": "Set up the vault on a new laptop.", "should_trigger": false},
+  {"query": "Update the dependencies in package.json.", "should_trigger": false},
+  {"query": "The page for the parser repo is stale.", "should_trigger": false}
+]

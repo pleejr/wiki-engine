@@ -1,33 +1,55 @@
 ---
 name: wiki-context
-description: Load relevant context from the wiki vault ($WIKI_PATH) for the current task — index-first, lazy, with a repo freshness check. Use at the start of a work session or whenever you need context about a repo, project, prior decision, or preference. Loads only what's relevant; never the whole wiki.
+description: This skill should be used to load what the wiki vault ($WIKI_PATH) already knows about the task at hand — index first, only the pages that matter, with a freshness check on repo pages. Use it at the start of a work session, or whenever a repo, a project, an earlier decision, or a recorded preference comes up. It also claims the project so that two sessions do not repeat each other's work, and proposes notes from sessions that were captured but never distilled. Triggers: "load the vault context", "what does my vault say about", "what do we know about this repo", "did we already decide this", "check the wiki for", "what are my recorded preferences", "pull in the context for this project". Distinct from `ingest` (writes or refreshes one repo page), `verify` (checks that a page is right), and `distill` (records what this session made). NOT for searching code or the web. Never loads the whole wiki.
 status: active
 summary: index-first, lazy context router with repo freshness check.
-updated: 2026-09-03
+updated: 2026-12-31
 ---
 
-# wiki-context — the context router
+# Load just enough context
 
-Pull in just-enough context without inhaling the vault. This is the token-saver.
+**Never load the whole wiki, and do not preload repos.** Read from `$WIKI_PATH` itself, which must be set. Reading needs no worktree, and a slightly old copy is fine.
 
-**Vault**: `$WIKI_PATH` — the vault root; must be set.
+If the session banner says that the engine is stale, that is a job for `update`. Do not check it here.
 
-## Steps
+## 1. Find the pages
 
-Engine staleness is reported by the SessionStart banner (`session-boot.sh`); when it flags the engine stale, run the `update` skill — this router does not re-check it.
+1. **Read `$WIKI_PATH/index.md`,** the map, and the last entries of `log.md` if they help. **The map decides what exists.**
+2. **Add what recall finds.** Most prompts already carry a `Vault recall` block. Use it. Otherwise, if `$WIKI_PATH/.rag/index.jsonl` exists:
 
-1. **Read `$WIKI_PATH/index.md`** (the map) and, if useful, recent `$WIKI_PATH/log.md` entries.
-2. **Semantic recall (if the vault has a `.rag` index).** The plugin's UserPromptSubmit hook already adds a `Vault recall` block of pointers to most prompts — use those when present. Otherwise, if `$WIKI_PATH/.rag/index.jsonl` exists, run `${CLAUDE_SKILL_DIR}/../../bin/recall.sh --json "<the user's task/prompt>"` and treat the returned `file:line` hits as candidate pages to load — so the user can **just start prompting** without naming pages. This finds pages by *meaning* (e.g. a query about "cooling" surfaces a note that only says "thermals") that the index map or a keyword scan would miss. The index map (step 1) stays authoritative for *what exists*; recall just points at the relevant slice. If the endpoint is unreachable or no index exists, skip silently and rely on the map. Keep the index fresh with `engine/bin/rag-build.sh` (run by `distill`).
-3. **Select** the pages to load — union of the recall hits and any `[[links]]` from the map relevant to the task (the repo you're in, the active project, related decisions/preferences). Prefer a focused set over breadth.
-4. **Freshness-check any repo page** you're about to rely on:
-   - Compare the page's frontmatter `ref`/`sha` to `git -C <repo> describe --tags --always` / `git -C <repo> rev-parse --short HEAD`.
-   - **On a mismatch**, invoke **`ingest`** to refresh that page, then use the refreshed content.
-   - Project and memory pages have no git signal — use as-is (they're refreshed by `distill`/lint).
-5. **Load** the selected pages into context and proceed with the task. **Claim the project you loaded** — if the selection includes a project page, run `${CLAUDE_SKILL_DIR}/../../bin/vault-worktree.sh claim <project-slug>`. It records the project on this session's existing lease and **reports any live peer on the same project, with how long ago that session was active**. Advisory only, never blocking: vault edits already collide as merge conflicts and working trees are already isolated, so what this surfaces is the work with no other coordination surface — investigation two sessions would repeat, and commands issued against systems outside version control, where they would contend silently. If it names a peer, say so and let the user decide; a claim whose session died is reported `STALE` rather than deleted, so a session that ended mid-work stays visible.
-6. **Review & promote (raw → curated).** If `$WIKI_PATH/raw/sessions/` has entries newer than the last `log.md` line (i.e. auto-captured by `rag-capture.sh` since the last distill), skim them and **propose** durable promotions — a `decision`/`lesson`/`preference` in `memory/`, or a project-page update — then **ask before writing**. This is the curation gate: raw is already recallable (see step 2), but promotion is what makes a fact canonical, linked, and eligible for the always-on `CLAUDE.md`. Respect the boundary and drop anything sensitive rather than promoting it. If an entry carries a `Transcript: <path>` pointer and you need detail beyond the metadata, you **may open that `.jsonl` in-session** to distill from the actual conversation — but treat it as raw, secret-bearing input: apply the boundary/secret gate and **never bulk-copy** it into the vault, only distilled keepers. After a promotion lands in the vault, you may prune the promoted `raw/sessions` lines (guided, confirmed). **In-session only** — promotion is a judgement call made with the user, so it cannot be automated regardless of any recursion guards. If there are no new raw entries, skip silently.
+   ```sh
+   "${CLAUDE_SKILL_DIR}"/../../bin/recall.sh --json "<the user's task>"
+   ```
 
-## Rules
-- Read from canonical `$WIKI_PATH` — this router is read-only, so it needs no worktree; write-path isolation for concurrent sessions is `distill`'s job (via `vault-worktree.sh`). A slightly stale HEAD is fine for reads.
-- Do not load pages you don't need. Do not preload all repos.
-- **In-session, on demand; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule). The read path (steps 1–5) is ordinary work; the write path below needs a human.
-- Promotion and pruning are judgment calls made **with** the user — no sentinel or concurrency bound makes an unattended promotion correct, so these never automate. Only `rag-capture.sh` (deterministic, no `claude`) may run from a hook.
+   It finds pages by meaning, so "cooling" finds a note that says only "thermals". If it fails, or there is no index, go on without it and say nothing.
+3. **Choose:** the recall hits, and the `[[links]]` from the map that fit the task. Few is better than many.
+
+## 2. Check repo pages before relying on them
+
+| The page's `sources` | Compare |
+|---|---|
+| `ref` is a tag | `ref` with `git -C <repo> describe --tags --abbrev=0` |
+| no tag, so `ref` equals `sha` | `sha` with `git -C <repo> rev-parse --short HEAD` |
+
+**If they differ, run `ingest` on that repo,** and use the new page. Project and memory pages have no such signal. Use them as they are.
+
+## 3. Load them, and claim the project
+
+Read the pages, and go on with the task. If one of them is a project page:
+
+```sh
+"${CLAUDE_SKILL_DIR}"/../../bin/vault-worktree.sh claim <project-slug>
+```
+
+**If it names another session on the same project, tell the user, and let them decide.** It blocks nothing. Edits in the vault would show up as merge conflicts, but two sessions that investigate the same thing, or run commands on the same outside system, would not notice each other. Run `claim` without a slug to list all claims. One marked `STALE` has been quiet for two hours, so its session may have ended.
+
+## 4. Offer what was captured but never distilled
+
+If `$WIKI_PATH/raw/sessions/` has entries newer than the last line of `log.md`, skim them, and **propose** what will last: a `decision`, `lesson`, or `preference` note, or an update to a project page. With nothing new, say nothing.
+
+- **Ask before writing or pruning anything.** This is the user's decision, so it is never automated. Write a note as `distill` does, in a session worktree if the vault refuses commits in its main checkout.
+- **Drop anything sensitive,** and keep to the vault's boundary.
+- An entry may name a `Transcript: <path>`. You may open it for detail. **It is raw, and may hold secrets: never copy it in bulk,** and bring over only distilled facts.
+- Once a note is in the vault, the entries behind it may be pruned, if the user agrees.
+
+**In-session, on demand; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule). Only the capture itself (`rag-capture.sh`) runs from one.
