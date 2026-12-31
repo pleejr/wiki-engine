@@ -19,7 +19,7 @@
 #   submit --vault DIR --slug ID --file F   scan, then prepare a proposals/ID.md branch locally
 #                                   (nothing is pushed; prints the text that would become public)
 #   push   --vault DIR --slug ID    push the prepared branch and open the pull request — the
-#                                   irreversible, public step; forks on demand
+#                                   irreversible, public step; needs write access
 #   queue  [--repo DIR] [--all]     ENGINE-DEV: what is awaiting intake / awaiting merge
 #   status --vault DIR [--slug ID]  what happened to a proposal, read from the engine checkout
 #   stash  --vault DIR --slug ID    RETIRED — still runs and warns; use submit + push
@@ -567,10 +567,8 @@ do_push() {
 
   command -v gh >/dev/null 2>&1 || die "gh CLI not found — needed to open the pull request"
 
-  # No write access is assumed: gh forks on demand. The fork is PUBLIC too, which the
-  # consumer is told rather than left to discover.
-  echo "engine-proposal: pushing $br and opening a pull request (forking if you lack write access)."
-  echo "  Note: if a fork is created it is public, like the upstream repository."
+  # Nothing here forks: without write access the push below stops, and says what to do.
+  echo "engine-proposal: pushing $br to the public upstream repository and opening a pull request."
   # PUSH FIRST. `gh pr create --head <br>` expects the head ref to already exist on the
   # remote; it does not push for you when the target repo is pinned with --repo, so the
   # PR failed with "Head sha can't be blank / No commits between main and <br>". Found on

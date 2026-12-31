@@ -117,7 +117,7 @@ It looks for the vault's own names, the git user and email, home paths, emails, 
 "${CLAUDE_SKILL_DIR}"/../../bin/engine-proposal.sh push --vault "$WIKI_PATH" --slug <slug>
 ```
 
-**`push` cannot be undone.** It opens the pull request, and creates a public fork if you need one. So push only the text that you have just read. No flag skips the scan. The old `stash` command is retired.
+**`push` cannot be undone.** It pushes the branch to the public repository, and opens the pull request. So push only the text that you have just read. Without write access it stops before anything is published, and the user then forks the repository and opens the pull request by hand. No flag skips the scan. The old `stash` command is retired.
 
 Then stop. Write no page about it in the vault, and do not run `distill` for it.
 
