@@ -380,7 +380,13 @@ do_import() {
   local lp lh ls i
   if [[ -f "$ledger" ]]; then
     while IFS=$'\t' read -r lp lh ls; do
-      [[ -n "$lp" ]] && record "$lp" "$lh" "$ls"
+      [[ -n "$lp" ]] || continue
+      # A later export may carry a newer version of a page. What was written here before is
+      # then the older text, so it must not count as the newer one.
+      for (( i=0; i<${#m_paths[@]}; i++ )); do
+        [[ "${m_paths[$i]}" == "$lp" && "${m_shas[$i]}" != "$lh" ]] && ls="missing"
+      done
+      record "$lp" "$lh" "$ls"
     done < "$ledger"
   fi
   for (( i=0; i<${#t_paths[@]}; i++ )); do
@@ -476,7 +482,7 @@ do_finalize() {
     die "REFUSING TO DELETE: receipt status is '$status', not 'all-verified'"
   fi
   # every ledger item must be present + written in the receipt
-  local rel h ok
+  local rel h ok changed=()
   while IFS=$'\t' read -r rel h _; do
     ok=0; local i
     for i in "${!rp[@]}"; do
@@ -485,9 +491,11 @@ do_finalize() {
     [[ $ok -eq 1 ]] || die "REFUSING TO DELETE: $rel not confirmed written in receipt"
     # The receipt vouches for what was SENT. A page edited since then holds text that the
     # destination never got, and it may be uncommitted, so no history would keep it.
-    [[ ! -e "$VAULT/$rel" || "$(sha256 "$VAULT/$rel")" == "$h" ]] \
-      || die "REFUSING TO DELETE: $rel changed after it was exported — export it again with the same full list of paths and --block N, and import it with --overwrite"
+    [[ ! -e "$VAULT/$rel" || "$(sha256 "$VAULT/$rel")" == "$h" ]] || changed+=("$rel")
   done < "$out"
+  if (( ${#changed[@]} )); then
+    die "REFUSING TO DELETE: changed after the export: ${changed[*]} — export the batch again with the same full list of paths, and import the blocks of these pages with --overwrite"
+  fi
 
   if [[ $ASSUME_YES -eq 0 ]]; then
     printf 'crossover: bundle verified. Deleting %d item(s) of batch %s and sweeping references.\n' \
@@ -510,10 +518,11 @@ do_finalize() {
       [[ -n "$f" ]] || continue
       # A labelled link keeps its label; a link to a heading (#) or a block (^) keeps the slug.
       # Inside a table the pipe before the label is escaped.
-      sed -i.bak -E -e "s$d\[\[$re([#^][^]|\\]*)?\\\\?\|([^]]*)\]\]$d\2 $marker${d}g" \
-                    -e "s$d\[\[($re)([#^][^]|\\]*)?\]\]$d\1 $marker${d}g" "$f"
+      # LC_ALL=C: one byte that is not valid UTF-8 would stop sed on macOS.
+      LC_ALL=C sed -i.bak -E -e "s$d\[\[$re([#^]([^]|\\]|\\\\[^]|])*)?\\\\?\|([^]]*)\]\]$d\3 $marker${d}g" \
+                    -e "s$d\[\[($re)([#^][^]|]*)?\]\]$d\1 $marker${d}g" "$f" || die "could not rewrite the links in $f — make it writable, and run finalize again with the same receipt"
       rm -f "$f.bak"; touched+=("$f")
-    done < <(grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re([#^][^]|\\]*)?(\\\\?\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
+    done < <(LC_ALL=C grep -rl --include='*.md' $(vault_grep_excludes) -E "\[\[$re([#^][^]|]*|\\\\)?(\|[^]]*)?\]\]" "$VAULT" 2>/dev/null || true)
   done < "$out"
 
   # record what happened, mark the ledger finalized

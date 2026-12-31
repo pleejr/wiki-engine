@@ -1238,18 +1238,36 @@ jobs:
           fail=0; chk() { if eval "$2"; then echo "  ok   $1"; else echo "  FAIL $1"; fail=1; fi; }
           T="$RUNNER_TEMP/xofin"; rm -rf "$T"; mkdir -p "$T/o/memory" "$T/d"
           printf -- '---\ntitle: a\nboundary: work\n---\nBody.\n' > "$T/o/memory/note.a.md"
-          printf '%s\n' '[[note.a]] [[note.a|the label]] [[note.a#part]] [[note.a#part|both]] [[note.a^b1]] | [[note.a\|cell]] | [[note-a]] [[note.a.b]]' > "$T/o/memory/links.md"
+          printf '%s\n' '[[note.a]] [[note.a|the label]] [[note.a#part]] [[note.a#part|both]] [[note.a^b1]] [[note.a#h\x]] | [[note.a\|cell]] | [[note-a]] [[note.a.b]]' > "$T/o/memory/links.md"
           ./bin/crossover.sh export --vault "$T/o" --batch F1 memory/note.a.md > "$T/block" 2>/dev/null
           ./bin/crossover.sh import --vault "$T/d" < "$T/block" > "$T/receipt" 2>/dev/null
           cp "$T/o/memory/note.a.md" "$T/sent"; echo "added later" >> "$T/o/memory/note.a.md"
           rc=0; ./bin/crossover.sh finalize --vault "$T/o" --batch F1 < "$T/receipt" 2> "$T/err" || rc=$?
-          chk "a page changed after the export is refused by name" '[ "$rc" != 0 ] && grep -q "note.a.md changed after it was exported" "$T/err"'
+          chk "a page changed after the export is refused by name" '[ "$rc" != 0 ] && grep -q "changed after the export: memory/note.a.md" "$T/err"'
           chk "...and nothing is deleted or rewritten" 'grep -q "added later" "$T/o/memory/note.a.md" && grep -qF "[[note.a|the label]]" "$T/o/memory/links.md"'
           cp "$T/sent" "$T/o/memory/note.a.md"
           ./bin/crossover.sh finalize --vault "$T/o" --batch F1 < "$T/receipt" 2>/dev/null || fail=1
           chk "the page as sent is deleted" '[ ! -e "$T/o/memory/note.a.md" ]'
           m="(migrated -> d, $(date -u +%Y-%m-%d))"
-          chk "every form of the link is a tombstone, and a similar name is left alone" '[ "$(cat "$T/o/memory/links.md")" = "note.a $m the label $m note.a $m both $m note.a $m | cell $m | [[note-a]] [[note.a.b]]" ]'
+          chk "every form of the link is a tombstone, and a similar name is left alone" '[ "$(cat "$T/o/memory/links.md")" = "note.a $m the label $m note.a $m both $m note.a $m note.a $m | cell $m | [[note-a]] [[note.a.b]]" ]'
+          # A second export records the new text of EVERY page, so the other side must not call
+          # a page it has in the old text verified: finalize would then delete the edit unsent.
+          B="$T/b"; mkdir -p "$B/o/memory" "$B/d"
+          for p in a b c; do printf -- '---\ntitle: %s\nboundary: work\n---\nBody.\n' "$p" > "$B/o/memory/$p.md"; done
+          printf 'caf\351 [[a]]\n' > "$B/o/memory/latin.md"
+          xo() { local v="$1"; shift; ./bin/crossover.sh "$1" --vault "$B/$v" "${@:2}" 2>> "$B/err"; }
+          all=(memory/a.md memory/b.md memory/c.md)
+          xo o export --batch F2 "${all[@]}" > "$B/block"; xo d import < "$B/block" > "$B/receipt" || true
+          echo "edit b" >> "$B/o/memory/b.md"; echo "edit c" >> "$B/o/memory/c.md"
+          rc=0; xo o finalize --batch F2 < "$B/receipt" || rc=$?
+          chk "every changed page is named" '[ "$rc" != 0 ] && grep -q "changed after the export: memory/b.md memory/c.md" "$B/err"'
+          xo o export --batch F2 --block 2 "${all[@]}" > "$B/block"; xo d import --overwrite < "$B/block" > "$B/receipt" || true
+          rc=0; xo o finalize --batch F2 < "$B/receipt" || rc=$?
+          chk "an edit that was not sent again keeps the batch incomplete" 'grep -q "^status incomplete" "$B/receipt" && [ "$rc" != 0 ] && grep -q "edit c" "$B/o/memory/c.md"'
+          xo o export --batch F2 --block 3 "${all[@]}" > "$B/block"; xo d import --overwrite < "$B/block" > "$B/receipt" || true
+          rc=0; xo o finalize --batch F2 < "$B/receipt" || rc=$?
+          chk "sent again, both edits arrive and the batch is finalized" '[ "$rc" = 0 ] && [ ! -e "$B/o/memory/c.md" ] && grep -q "edit b" "$B/d/memory/b.md" && grep -q "edit c" "$B/d/memory/c.md"'
+          chk "a file that is not valid UTF-8 gets its tombstone too" 'LC_ALL=C grep -qF "a (migrated" "$B/o/memory/latin.md"'
           exit "$fail"
 
       - name: A lookup on a long list survives pipefail (no false dead links)

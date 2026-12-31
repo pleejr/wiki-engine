@@ -63,7 +63,7 @@ Each run prints a receipt for the whole batch:
 | Receipt | Do |
 |---|---|
 | `status all-verified` | give this one to the user, for the origin |
-| `missing` or `hash-mismatch` | ask the origin for only those blocks (`--block N`), and import them. The rest stays verified |
+| `missing` or `hash-mismatch` | ask the origin for only those blocks (`--block N`), and import them. The rest stays verified, except a page that was edited since: that one needs its new block, with `--overwrite` |
 | `exists-skipped` | a different page is already at that path. Compare the two, and ask the user. `--overwrite` replaces the page here |
 
 **Never hand back a receipt that says `incomplete`.**
@@ -80,7 +80,7 @@ Then do what the script leaves to you: add the pages to `index.md`, add a line t
 
 - **If the receipt matches,** it removes the files, turns each `[[slug]]` that points to them into `slug (migrated -> <dest>, <date>)`, and records `.crossover/<id>.finalized`.
 - **If it does not match,** it removes nothing. The item lines in the receipt show which page is missing or differs. Send that block again, import it, and use the new receipt.
-- **If a page was edited after its export,** it also removes nothing, because the other side has the older text. Export again **with the same full list of paths** and `--block N` for that page, import it with `--overwrite`, and use the new receipt. A list with only that page would shrink the batch, and leave the others behind.
+- **If a page was edited after its export,** it also removes nothing, because the other side has the older text. It names each such page. Export again **with the same full list of paths**, import the blocks of those pages with `--overwrite`, and use the new receipt. A list with only that page would shrink the batch, and leave the others behind.
 
 **Commit the removals and the tombstones by the vault's normal route.** The pages stay in git history, which is how to get one back. **Never rewrite history to purge them.**
 
