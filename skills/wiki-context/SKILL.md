@@ -41,7 +41,7 @@ Read the pages, and go on with the task. If one of them is a project page:
 "${CLAUDE_SKILL_DIR}"/../../bin/vault-worktree.sh claim <project-slug>
 ```
 
-**If it names another session on the same project, tell the user, and let them decide.** It blocks nothing. Edits in the vault would show up as merge conflicts, but two sessions that investigate the same thing, or run commands on the same outside system, would not notice each other. A claim marked `STALE` belongs to a session that ended.
+**If it names another session on the same project, tell the user, and let them decide.** It blocks nothing. Edits in the vault would show up as merge conflicts, but two sessions that investigate the same thing, or run commands on the same outside system, would not notice each other. Run `claim` without a slug to list all claims. One marked `STALE` has been quiet for two hours, so its session may have ended.
 
 ## 4. Offer what was captured but never distilled
 

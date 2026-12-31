@@ -10,7 +10,7 @@ updated: 2026-12-31
 
 Run this once, right after the vault is set up. **Bring in a few pages that matter, not everything.** If the vault already has real content, use `distill` and `ingest` instead.
 
-**Vault**: `$WIKI_PATH`, which must be set. **Where to write:** if the vault refuses commits in its main checkout, work in a session worktree, as `distill` steps 0 and 4 describe.
+**Vault**: `$WIKI_PATH`, which must be set. **Where to write:** if the vault refuses commits in its main checkout, work in a session worktree, as `distill` steps 0 and 4 describe, and give the scripts below `--wiki "$WORK"`. Without it they read and change the main checkout.
 
 ## Before anything: the boundary
 
@@ -41,11 +41,11 @@ For work in flight, stub `projects/<slug>.md` (`type: project`, `status: active`
 The engine's own skills come with the plugin. Look at `${CLAUDE_CONFIG_DIR:-~/.claude}/skills/*` and the installed plugins. Name any skill of the user's own that would be worth proposing to the engine, and do not copy it into the vault. Then regenerate the catalog:
 
 ```sh
-"${CLAUDE_SKILL_DIR}"/../../bin/gen-skills-index.sh
+"${CLAUDE_SKILL_DIR}"/../../bin/gen-skills-index.sh --wiki <the vault, or "$WORK">
 ```
 
 ## 6. Finish
 
-Add the new pages to `index.md`, run `"${CLAUDE_SKILL_DIR}"/../../bin/lint.sh` and fix what fails, and add a dated line to `log.md` that sums up what came in.
+Add the new pages to `index.md`, run `"${CLAUDE_SKILL_DIR}"/../../bin/lint.sh --wiki <the same>` and fix what fails, and add a dated line to `log.md` that sums up what came in.
 
 **In-session, on demand; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule).

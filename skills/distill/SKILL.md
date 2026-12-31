@@ -57,7 +57,8 @@ Commit in `$WORK`. Then, from anywhere outside it:
 ```
 
 - It lints, lands the branch, rebuilds recall, ages out old months of the capture buffer, and retires the worktree. A direct vault integrates and pushes; a pull-request vault pushes the branch and opens its pull request, and never integrates.
-- **It refuses (exit 2) when the tree has uncommitted work,** or when the vault declares no route. Then ask the user whether `.wiki-gates.conf` should say `publish = direct` or `publish = pr`. **Never guess.**
+- **It stops at uncommitted work.** Commit it, and run the script again.
+- **It refuses (exit 2) when the vault declares no route.** Ask the user whether `.wiki-gates.conf` should say `publish = direct` or `publish = pr`. **Never guess.**
 - It prints `VAULT DONE`, or `VAULT OUTSTANDING` with the command that clears each item, and `REVIEW` lines about the other repositories.
 - If it prints `your shell is inside the retired worktree`, run the `cd` that it names before anything else.
 

@@ -69,7 +69,7 @@ grep -H '^created:\|^updated:' "$WIKI_PATH"/memory/*.md | paste - - | awk '$2 !=
 grep -A6 '^\*\*How to apply' "$WIKI_PATH"/memory/*.md
 
 # How often a kind of work reached the log.
-grep -in '<phrase>' "$WIKI_PATH"/log.md "$WIKI_PATH"/log/*.md 2>/dev/null | tail -20
+find "$WIKI_PATH"/log.md "$WIKI_PATH"/log -name '*.md' -print0 2>/dev/null | xargs -0 grep -inH '<phrase>' | tail -20
 ```
 
 **Count `created:`, never `updated:`.** Amended notes all move toward today, so every subject would seem to recur this week. `"${CLAUDE_SKILL_DIR}"/../../bin/recall.sh "<phrase>"` can point at more pages to open, but does not replace these queries.

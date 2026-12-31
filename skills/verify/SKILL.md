@@ -1,6 +1,6 @@
 ---
 name: verify
-description: This skill should be used to run a verification pass on the vault's repo pages — to confirm that a page is CORRECT against the repo at its recorded sha, fix what is wrong on the page and in the repo it came from, and stamp the `verified:` signal. A page can be fresh and still wrong, since freshness only proves that nothing changed since ingest. Triggers: "run a verification pass", "verify the <X> repo page", "verify the repo pages", "drain the verify queue", "confirm this page is still accurate", "is what this page says about the repo right", or after `verify-status.sh` or `upkeep.sh` lists pages that are unverified or verified-stale. Distinct from `ingest` (refreshes a page whose repo has MOVED), from `distill` (records a session), and from `verify-the-change-is-in-effect` (reads a deployed change back). NOT for project, memory, or concept pages.
+description: This skill should be used to run a verification pass on the vault's repo pages — to confirm that a page is CORRECT against the repo at its recorded sha, fix what is wrong on the page and in the repo it came from, and stamp the `verified:` signal. Load it first, before you search for the page. A page can be fresh and still wrong, since freshness only proves that nothing changed since ingest. Triggers: "run a verification pass", "verify the <X> repo page", "verify the repo pages", "drain the verify queue", "confirm this page is still accurate", "is what this page says about the repo right", or after `verify-status.sh` or `upkeep.sh` lists pages that are unverified or verified-stale. Distinct from `ingest` (refreshes a page whose repo has MOVED), from `distill` (records a session), and from `verify-the-change-is-in-effect` (reads a deployed change back). NOT for project, memory, or concept pages.
 status: active
 summary: verification pass — confirm a repo page correct against its sha, fix drift at the source, stamp verified.
 updated: 2026-12-31
@@ -12,7 +12,7 @@ A page is *fresh* when its `sources.sha` still matches the repo. That proves onl
 
 **It covers `repos/` pages only,** since they have a sha to check against. Another page may carry a `verified:` block, but it is never queued.
 
-**You need** `$WIKI_PATH`, and a local clone of the repo, by default `$UPKEEP_REPOS_ROOT/<repo>`. **Where to write:** if the vault refuses commits in its main checkout, work in a session worktree, as `distill` steps 0 and 4 describe.
+**You need** `$WIKI_PATH`, and a local clone of the repo, by default in `$UPKEEP_REPOS_ROOT`, or beside the vault if that is not set. **Where to write:** if the vault refuses commits in its main checkout, work in a session worktree, as `distill` steps 0 and 4 describe.
 
 ## 1. Find the work
 
@@ -55,9 +55,11 @@ verified:
 ## 6. Close
 
 ```sh
-"${CLAUDE_SKILL_DIR}"/../../bin/verify-status.sh          # the page now shows a check mark
+"${CLAUDE_SKILL_DIR}"/../../bin/verify-status.sh --wiki <the vault, or "$WORK">   # the page now shows a check mark
 "${CLAUDE_SKILL_DIR}"/../../bin/upkeep.sh done verify:<slug>   # if the item came from the upkeep queue
-"${CLAUDE_SKILL_DIR}"/../../bin/lint.sh
+"${CLAUDE_SKILL_DIR}"/../../bin/lint.sh --wiki <the same>
 ```
+
+**In a session worktree, `--wiki "$WORK"` is needed.** Without it both read the main checkout, which has no stamp yet. The upkeep queue is always in the main checkout.
 
 Commit the page with a line in `log.md` that says **what was checked and what was fixed**, with a link to any pull request on the source.
