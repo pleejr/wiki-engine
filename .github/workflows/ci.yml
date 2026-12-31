@@ -1275,7 +1275,7 @@ jobs:
           held() { grep -q "^status incomplete" "$B/receipt" && ! xo o finalize --batch F3 < "$B/receipt" && [ -e "$B/o/memory/a.md" ]; }
           fresh; xo o export --batch F3 "${all[@]}" > "$B/block"; mkdir "$B/d/memory/a.md"
           xo d import --overwrite < "$B/block" > "$B/receipt" || true
-          chk "a write that fails is not called written" held
+          chk "a write that fails is not called written" 'held && grep -q "memory/a.md status write-failed" "$B/receipt"'
           fresh; printf 'boundary: personal\n' > "$B/d/CLAUDE.md"; printf 'caf\351\nlast line\n' >> "$B/o/memory/a.md"
           xo o export --batch F3 "${all[@]}" > "$B/block"; xo d import < "$B/block" > "$B/receipt" || true
           chk "a page that is not valid UTF-8 arrives whole" 'grep -q "^last line" "$B/d/memory/a.md"'
@@ -1287,14 +1287,18 @@ jobs:
           grep -v "^item .*b.md" "$B/old" | xo d import --overwrite > /dev/null || true
           xo d import < "$B/two" > "$B/receipt" || true
           chk "an old block with a damaged manifest does not count as the new text" held
-          fresh; xo o export --batch F3 --block 1 "${all[@]}" | xo d import > /dev/null || true; rm "$B/d/memory/a.md"
+          fresh; xo o export --batch F3 --block 1 "${all[@]}" > "$B/old"; xo d import < "$B/old" > /dev/null || true; rm "$B/d/memory/a.md"
           xo o export --batch F3 --block 2 "${all[@]}" | xo d import > "$B/receipt" || true
           chk "a page that has left the destination does not count" held
-          fresh; echo "[[a]]" >> "$B/o/memory/b.md"; mkdir "$B/o/locked"; echo "[[a]]" > "$B/o/locked/l.md"
+          { cat "$B/old"; sed 's/^batch F3$/batch F4/' "$B/old"; } > "$B/block"; rc=0; xo d import < "$B/block" > /dev/null || rc=$?
+          chk "a paste that mixes two batches writes nothing" '[ "$rc" != 0 ] && [ ! -e "$B/d/memory/a.md" ]'
+          # A folder in the place of the backup file stops sed, also for root, after page a is swept.
+          fresh; echo "[[a]]" > "$B/o/memory/c.md"; all+=(memory/c.md); mkdir -p "$B/o/locked/l.md.bak/x"; echo "[[b]]" > "$B/o/locked/l.md"
           xo o export --batch F3 "${all[@]}" | xo d import > "$B/receipt" || true
-          chmod 555 "$B/o/locked"; xo o finalize --batch F3 < "$B/receipt" || true; chmod 755 "$B/o/locked"
+          rc1=0; xo o finalize --batch F3 < "$B/receipt" || rc1=$?; rm -rf "$B/o/locked/l.md.bak"
           rc=0; sed 's/^/  /; s/$/ /' "$B/receipt" | xo o finalize --batch F3 || rc=$?
-          chk "an interrupted finalize can be run again, also with a padded receipt" '[ "$rc" = 0 ] && grep -q "a (migrated" "$B/o/locked/l.md"'
+          chk "an interrupted finalize can be run again, also with a padded receipt" '[ "$rc1" != 0 ] && [ "$rc" = 0 ] && grep -q "b (migrated" "$B/o/locked/l.md"'
+          all=(memory/a.md memory/b.md)
           fresh; xo o export --batch F3 --copy "${all[@]}" > /dev/null
           chk "a copy sent again without --copy is refused" '! xo o export --batch F3 --block 1 "${all[@]}" > /dev/null'
           exit "$fail"

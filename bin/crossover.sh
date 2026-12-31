@@ -296,10 +296,12 @@ do_import() {
         elif [[ -e "$abs" && $OVERWRITE -eq 0 ]]; then
           status="exists-skipped"
         else
+          local had=0; [[ -e "$abs" ]] && had=1
           if mkdir -p "$(dirname "$abs")" && cat "$out" > "$abs" && cmp -s "$out" "$abs"; then
             status="written"
           else
             status="write-failed"
+            (( had )) || rm -f "$abs"   # half a page would read as a different page next time
           fi
         fi
       fi
@@ -324,7 +326,7 @@ do_import() {
   local t stream; stream="$(mktemp)" || die "no temporary file"
   cat > "$stream"
   for key in batch bundle; do
-    (( $(tr -d '\r' < "$stream" | awk -v k="$key" '$1==k && !s[$2]++ {n++} END{print n+0}') <= 1 )) \
+    (( $(tr -d '\r' < "$stream" | awk -v k="$key" '{$1=$1} $1==k && !s[$0]++ {n++} END{print n+0}') <= 1 )) \
       || { rm -f "$stream"; die "blocks in this paste carry different $key values — import them separately; nothing was written"; }
   done
   while IFS= read -r line; do
