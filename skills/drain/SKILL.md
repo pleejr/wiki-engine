@@ -1,92 +1,83 @@
 ---
 name: drain
-description: Drive the engine's proposal queue to empty and keep going until nothing is outstanding — intake each report, reproduce it, fix the CLASS, test red-before-green, ship, release, adopt into the consuming vault, and re-verify what the release just made stale. Runs the whole loop autonomously and stops only for decisions that genuinely need direction (a breaking change, destroying unrecoverable work, or a taste call the code cannot settle). Use when the user says "drain the queue", "work the queue until it's empty", "intake everything outstanding", "keep going until there's nothing left", or hands over a batch of reports. Distinct from `propose` (which files ONE report or intakes ONE arrival) and from `verify` / `update` (single passes this loop calls): drain is the outer loop that runs them until the work-list is empty and says so with evidence.
+description: This skill should be used in the engine repository to work through everything outstanding on wiki-engine until nothing is left: take in each report, reproduce it, fix the whole class of defect, prove the test, ship, release, adopt it in the vault, and check again what the release made stale. It runs without asking, and stops only for a breaking change, for work that would be lost for good, for a gate that would have to be weakened, for a matter of taste, or for anything outside the engine and its vault. Triggers: "/drain", "drain the queue", "work the queue until it's empty", "intake everything outstanding", "keep going until there's nothing left", "fix, release, and adopt all of these", "here is a batch of defect reports". Distinct from `propose` (files ONE report, or takes in one), from `release` (cuts one release), and from `verify` and `update` (single passes that this loop calls). NOT for the backlog of a vault or of another project.
 status: active
 summary: the engine-dev outer loop — intake, fix the class, ship, release, adopt, re-verify, repeat until nothing is outstanding.
-updated: 2026-09-03
+updated: 2026-12-31
 ---
 
-# drain — run the engine-dev loop until nothing is outstanding
+# Work through the engine queue until it is empty
 
-Engine work arrives as a queue: reports from consumer vaults, defects found while verifying, pull requests nobody merged. Handling them one at a time, with a check-in between each, turns a day of work into a day of questions. This skill is the **outer loop**: it holds the work-list, runs each item to *released and adopted*, and only interrupts for a decision the code cannot settle.
+This is the outer loop of engine work. It holds the list, takes each item all the way to *released and adopted*, and interrupts only for a decision that the code cannot settle.
 
-**Where it runs**: the engine repository (engine-dev side), with `gh` authenticated and `main` clean. `$WIKI_PATH` should point at a consuming vault, because a release is not finished until a consumer has it.
+**Run it** in the engine repository, with `gh` signed in and `main` clean. `$WIKI_PATH` names a vault that uses the engine, since a release is not finished until a vault has it.
 
-## 1. Build the work-list — "the queue" is not only proposals
+## 1. Build the list
 
-Outstanding means all of these, and the loop is not done while any is non-empty:
+The loop is not done while any of these shows something:
 
 ```sh
-bin/engine-proposal.sh queue              # open (awaiting intake) AND awaiting-merge
-gh pr list --state open                   # fix branches, including ones from weeks ago
-gh run list --branch main --limit 3       # is main itself green?
-bin/lint-docs.sh && bin/lint-proposals.sh # the gates, before adding to them
-"${CLAUDE_SKILL_DIR}"/../../bin/doctor.sh         # is the consumer behind the latest tag?
-"${CLAUDE_SKILL_DIR}"/../../bin/verify-status.sh  # pages a release made verified-stale
-"${CLAUDE_SKILL_DIR}"/../../bin/upkeep.sh next    # the consumer's own queue
+bin/engine-proposal.sh queue              # waiting for intake, and waiting for a merge
+gh pr list --state open                   # also those from weeks ago
+gh run list --branch main --limit 3       # is main green?
+bin/lint-docs.sh && bin/lint-proposals.sh
+"${CLAUDE_SKILL_DIR}"/../../bin/doctor.sh         # is the vault behind the latest tag?
+"${CLAUDE_SKILL_DIR}"/../../bin/verify-status.sh  # pages that a release made stale
+"${CLAUDE_SKILL_DIR}"/../../bin/upkeep.sh next    # the vault's own queue
 ```
 
-**An old pull request is work-list, not debt.** Read its diff before deciding its fate — it can hold a *better* answer than what shipped since. Check its closing comment before calling anything abandoned: a rebase-and-squash under another branch closes the original exactly the way a rejection does.
+**An old pull request is work too.** Read its diff, which may hold a better answer than what shipped since. Read its closing comment before you call it abandoned: a squash under another branch closes it just as a rejection does.
 
-## 2. Per item: reproduce → shape → class → test → ship → adopt
+## 2. Take one item to the end, then the next
 
-Run this to completion for one item before starting the next. Half-finished items are how a loop loses track of what it proved.
+1. **Reproduce it at `HEAD`.** If it is gone, find the commit that fixed it, and pin that with a regression test.
+2. **Separate what was seen from what was proposed.** The report can be right about the bug and wrong about the fix.
+3. **Look for siblings before you design.** Search for the same pattern in the other tools, and fix the class, not the instance.
+4. **Write the test so that it fails first.** `prove-the-test-can-fail` has the method. Test the property, not the shape of your own fix, or a better one will fail it later.
+5. **Update the docs, the counts, and the vault's repo page in the same round.** Drift left behind comes back as the next defect.
+6. **Ship it** with `release`.
+7. **Adopt it in the vault** with `update`, in a session worktree. Commit the new pin, and check the pages that went stale.
 
-1. **Reproduce at HEAD first.** A defect can be fixed incidentally and stay open on paper. If it no longer reproduces, find the commit that fixed it and pin it with a regression test rather than closing it quietly.
-2. **Separate the observation from the prescription.** The reporter's fix can be wrong while the bug is entirely real. Judge it against the *mechanism* you just reproduced.
-3. **Sweep for siblings before designing.** If one tool has the defect, ask which other tools share the pattern; fixing the instance leaves the class armed, and the class is usually four lines of grep away.
-4. **Write the test so it fails first.** Then make it pass. A gate that has never been red proves nothing — and a gate that asserts *your implementation's shape* rather than the property will fail a better implementation later.
-5. **Fold this cycle's own drift into this cycle.** A release changes counts, docs, and the consumer's repo page. Update them now. Leaving them to be "found" next round is what turns one loop into five.
-6. **Ship it** with the `release` skill: pull request, wait for CI *by run status* (a `gh pr checks` "no checks reported" is often dispatch lag, not a missing run), merge, tag, confirm the release is live.
-7. **Adopt into the vault** with `update.sh`, commit the pin, apply any deferred page edit in a worktree, and re-verify what the release just made stale.
+## 3. Decide these yourself, and write down why
 
-## 3. What the loop decides for itself
+- **The release level,** by the CHANGELOG's own rules.
+- **The shape of the fix,** even against the reporter's suggestion, if there is a technical reason. Put it in the proposal's `reason:`, so that it travels back. Taste is not a technical reason.
+- **The outcome:** `accepted`, `partially-accepted`, or `rejected`, the last two with a reason.
+- **Whether a finding is worth filing** (step 5).
+- **Cleanup that can be undone:** branches whose pull requests merged, stale local refs, and finished worktrees.
 
-Decide and record the reason; do not ask:
+## 4. Stop and ask for these
 
-- **Release level**, using the CHANGELOG's own SemVer rules — PATCH for a backwards-compatible fix, MINOR when a consumed component changes what it *does* or gains a knob.
-- **Which shape to build**, including declining the reporter's suggestion. State the technical reason in the proposal's `reason:` field so it travels back to them. Taste is not a technical reason — see the vault's own preference on shipping a proposal as proposed.
-- **Outcome**: `accepted` / `partially-accepted` / `rejected`, with the required reason.
-- **Whether a finding is worth filing at all** — see §5.
-- **Cleanup** that is provably reversible: branches whose pull requests merged, stale local refs, worktree retirement.
+- **A breaking change,** or a migration that someone has to run by hand.
+- **Destroying work that has no other copy:** an unmerged branch without a pull request, a force-push over someone's commits, or a rewrite of published history.
+- **A gate that would have to be weakened to pass.** Never widen a guard to land your own change.
+- **A matter of taste:** wording that the user reads every day, a default about how they like to work, or a scope that can be read in two ways.
+- **Anything outside the engine and its vault,** such as another repository, a remote system, or anything that costs money.
 
-## 4. What stops the loop
+A proposal that arrives meanwhile is new work, and no reason to stop. Finish the item in hand first.
 
-Stop, report, and wait — these are the only ones:
+## 5. Before you file a finding of your own
 
-- **A MAJOR/breaking change**, or anything needing a migration a consumer must run by hand.
-- **Destroying work that has no other copy** — deleting an unmerged branch with no pull request, force-pushing over someone else's commits, rewriting published history.
-- **A taste call the code cannot settle**: wording the user will read every day, a default that encodes how they like to work, a scope question where two readings produce materially different deliverables.
-- **A gate that would have to be weakened to pass.** Never widen a guard to make your own change land; that is the one shortcut this engine keeps finding in its own history.
-- **Anything outside the engine and its vault** — another repository, a remote system, anything that spends money.
+- **Reproduce it, and find the mechanism.** A symptom is not a defect yet.
+- **Check when it was true.** A hook or another session may have resolved it since.
+- **Read what GitHub already says:** closing comments, merged pull requests, and the CHANGELOG.
+- **Fix it now if it is small and you are in that code.** File it if it needs a design of its own. Say which you chose.
 
-Inbound proposals that arrive *mid-drain* are new work, not a reason to stop: finish the current item, then decide whether to continue into them or report and hand back.
+## 6. Mistakes to avoid
 
-## 5. Before filing a new finding, establish it
+- **Measure before you change anything.** Rebuilding an index or running a tool again destroys the "before" number.
+- **Check that a fixture is what you think.** If output is missing, run the same fixture with the mechanism turned off. If its subject is time, make it old: a file made a second ago cannot show a wrong date.
+- **`cmd | grep -q` under `set -o pipefail` can fail at random.** Capture the output first.
+- **Stage each path by name,** never with `git add -A`.
+- **`verified:` speaks for the whole page at that sha.** Never move it further than you read.
+- **A tool that updates itself runs its old code until it hands over.** Say which copy acted.
 
-The loop generates its own findings, and an unestablished one costs more than it saves.
+## 7. Done is a reading, not a feeling
 
-- **Reproduce it.** A symptom is not a defect until you have the mechanism.
-- **Check the timeline.** A condition reported at session start may have been resolved since by an unattended hook or a concurrent session; a no-op is a timestamp question before it is a bug report.
-- **Read what the forge already says** — a closing comment, a merged-PR list, a CHANGELOG entry — before characterising something as missing or abandoned.
-- **Prefer fixing it in the current cycle** when it is contained and you are already in the code. File it separately when it needs its own design pass, and say which you chose.
-
-## 6. Loop hygiene — the mistakes this skill exists to prevent
-
-- **Measure before you change state.** Capture the before-number first; rebuilding an index or re-running a tool destroys the comparison you will want.
-- **A fixture proves nothing until you assert its precondition.** If output is *missing*, suspect the fixture never emitted it — run the same fixture with the mechanism disabled as a control.
-- **Age a fixture whose subject is time.** One built seconds ago stamps every file "now", so a fix that dates something backwards is indistinguishable from no fix.
-- **`cmd | grep -q` under `set -o pipefail` can report failure via SIGPIPE.** Capture the output, then test it.
-- **Never `git add -A`.** Stage explicit paths; a stray file in the working tree becomes a commit on `main`.
-- **Do not move a correctness stamp further than you actually read.** `verified:` asserts the whole page at that sha.
-- **Say which copy acted** when a tool replaces itself mid-run, and remember the ADVANCE half of a self-updating tool is always the old code.
-
-## 7. Done means measured, not felt
-
-The loop ends when every list in §1 is empty, and the report says so with the commands' own output — proposal queue drained, zero open pull requests, main green, lints OK, consumer on the latest tag with `verify-status` clean and `upkeep` drained. Then summarise: what shipped and at which versions, what was declined and why, what remains outstanding and whose call it is.
+The loop ends when every command in step 1 comes back clean. **Show their output:** queue empty, no open pull request, `main` green, checks passing, vault on the latest tag, `verify-status` clean, and `upkeep` empty. Then say what shipped in which version, what was declined and why, and what is left, with whose decision it is.
 
 ## Rules
 
-- **In-session and human-initiated; never from a lifecycle hook** (engine `CLAUDE.md`, Hard safety rule) — the loop merges, tags and releases.
-- **Deterministic tools do the mechanics; judgement stays here.** `engine-proposal.sh`, `lint*.sh`, `update.sh`, `verify-status.sh` and `upkeep.sh` find and record the work — deciding *is it correct?* is this skill's job.
-- **One item at a time, to completion.** Parallel intake belongs to a peer fleet, not to this loop.
+- In-session and started by a person; never from a lifecycle hook (engine `CLAUDE.md`, Hard safety rule). It merges, tags, and releases.
+- **One item at a time, to completion.**
+- The scripts find and record the work. Whether it is *correct* is for you to judge.

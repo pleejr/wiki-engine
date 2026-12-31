@@ -1,20 +1,16 @@
 ---
 name: prove-the-test-can-fail
-description: Prove a check, gate, lint rule, CI step or test actually FAILS when what it watches is broken — by running it, not reading it. Breaks the SUBJECT (never the assertion), requires a real red whose message names the right thing, restores by explicit path, requires green again, then feeds a NEAR-MISS that merely resembles the subject and requires rejection, since a check can go red on an obvious break and still pass a coincidence. Reports both runs' actual output as evidence. Refuses on a dirty working tree — it cannot tell its own mutation from uncommitted work, and restore would clobber it. Triggers: "prove this test can fail", "did this go red first", "red before green", "is this gate actually checking anything", "make sure this check works", "this check has never failed", "verify the fixture took", or right after writing any new gate or assertion. Distinct from `drain` (carries red-before-green as one clause of the release loop), from read-only artifact review (e.g. a `scrutinize` skill, which never executes), and from auditing a verdict that already came back — the axis is whether a verdict exists: none yet and the check has never failed → this skill. NOT for debugging a check already failing, NOT for doubting a pass that exists, NOT for writing the check.
+description: This skill should be used to prove, by running it, that a check, gate, lint rule, CI step, or test really FAILS when the thing it watches is broken. It breaks the subject and never the assertion, wants a red that names the right thing, restores by explicit path, and wants green again. Then it feeds the check a near miss, something that only resembles the subject, because a check can catch an obvious break and still accept a coincidence. It reports the output of both runs, and refuses to start on uncommitted work, which restoring would destroy. Triggers: "prove this test can fail", "did this go red first", "red before green", "is this gate actually checking anything", "make sure this check works", "this check has never failed", "verify the fixture took", or right after writing a new gate or assertion. Distinct from `drain` (has this as one step of its loop), from a review that only reads (such as a `scrutinize` skill), and from auditing a verdict that already came back: here there is no verdict yet, and the check has never failed. NOT for a check that fails already, NOT for doubting a pass that exists, and NOT for writing the check.
 status: active
 summary: run a new check against a deliberately broken subject and a near-miss, proving it goes red for the right reason and rejects the coincidence.
-updated: 2026-09-03
+updated: 2026-12-31
 ---
 
-# prove-the-test-can-fail — a check nobody has seen fail is a hypothesis
+# Prove that a check can fail
 
-A check that has never failed is not known to work. It is known to be *quiet*, and quiet is what a broken check and a satisfied check have in common. The only evidence that separates them is watching the check reject something — which means breaking the thing it watches, on purpose, and looking at the output.
+A check that has never failed is only known to be quiet, and a broken check is quiet too. So break the thing it watches, on purpose, and look at the output.
 
-This rule was already written down in the record, and it did not transfer: the same class shipped four times in three weeks with the lesson note available each time. **A rule you must remember is weaker than a procedure you run**, which is why this exists as a skill rather than another note.
-
-## Where it runs
-
-Locally, in a git repository, against a check that currently **passes**. It mutates files and restores them, so read the safety section before the procedure — the mutation is the whole method, and an unrestored mutation is worse than an unproven check.
+It runs in a git repository, against a check that passes now. It changes files and puts them back.
 
 ## 0. Refuse unless the tree is clean
 
@@ -22,87 +18,65 @@ Locally, in a git repository, against a check that currently **passes**. It muta
 git status --porcelain
 ```
 
-**Any output means stop.** This is not a nicety. The method is "change a file, run, change it back", and restore is `git checkout -- <path>` — which discards uncommitted work in that file without asking. With a dirty tree there is no way to tell your mutation from work the operator has not committed, so a correct restore and a silent clobber are the same command.
+**Any output means stop.** Restoring with `git checkout -- <path>` also discards uncommitted work in that file, without asking. Let the user choose: commit or stash first, or pick a check whose subject has no uncommitted work near it. **Never stash for them.**
 
-Offer the operator the choice: commit or stash first, or point the skill at a check whose subject is in a clean part of the tree. Do not stash on their behalf — that is their call, and a stash the skill created is one more thing to lose.
+If the subject is not in git, copy it to a scratch folder and restore from there, and say so. **Never change what you cannot put back.**
 
-If the subject is not in a git repository at all, copy it to the scratch directory first and restore from that copy. Say which mechanism you are using; never mutate anything you cannot demonstrably put back.
+## 1. Say what the check asserts
 
-## 1. State what the check asserts
+In one sentence: *which property of which subject does it enforce?* If you cannot write that sentence, the check probably enforces something else than its name says. Report that, and stop.
 
-In one sentence, before touching anything: *what property of what subject does this check enforce?* If that sentence is hard to write, the check probably enforces something other than what its name suggests, and that is a finding on its own — report it and stop.
+Keep the **subject** (what is checked) apart from the **check** (the code that checks).
 
-Name the **subject** (the thing being checked) separately from the **check** (the code doing the checking). Every step below depends on that distinction.
+## 2. Break the subject, never the check
 
-## 2. Break the subject, never the assertion
+Removing an assertion proves only that you removed it. Produce the real violation that the check was written for, in as few files as you can. **Write down the exact paths before you touch them.**
 
-**Mutate the thing the check watches. Never edit the check itself.**
+## 3. Run it, and want a real red
 
-Deleting an assertion and watching the check stop complaining proves only that you deleted it. The question this skill answers is different: *does the check notice a real violation?* That can only be answered by producing a real violation.
+All three must hold:
 
-Pick the mutation the check exists to catch — the actual failure it was written for, not a convenient one. Record the exact paths you are about to touch, before touching them. Keep it to the fewest files that produce the violation.
+- **The change took effect.** Read the file back. A change that was never applied gives a green that means nothing.
+- **The exit status is not 0.** "No output" is not a failure: a step that never ran looks the same as one that passed.
+- **The message names the subject that you broke.** A missing path, or an error in another step, is a red for the wrong reason.
 
-## 3. Run it and require a real red
+**If the check stays green, you found a real defect.** Restore (step 4), report it, and stop. Never adjust the break until something goes red.
 
-Run the check's own command. Three things must all hold, and each has failed on its own in this repo's history:
-
-- **A non-zero exit.** Not "no output", not "did not run". A step that never executed reports nothing, which reads exactly like a step that passed — it is how a skipped CI job once looked like a green one.
-- **A message naming the subject you broke.** A red for the wrong reason is not evidence. A check that fails because a path was missing, a shell expanded something unexpectedly, or an unrelated step blew up has told you nothing about the property under test.
-- **Proof the mutation took effect.** Read the file back, or diff it. A fixture that silently failed to apply gives a green that means nothing — one sequence test here passed that way before its fix: the step it depended on had quietly done nothing, so there was nothing to detect.
-
-If the check stays green, you have found a real defect — the check does not do what it claims. Report it and stop; do not adjust the mutation until it goes red, which is how a check gets tuned to its test instead of to its subject.
-
-## 4. Restore and require green
-
-Restore the exact paths from step 2 — explicitly, by path:
+## 4. Restore, and want green
 
 ```sh
-git checkout -- <the paths you recorded>
-git status --porcelain    # must be empty again
+git checkout -- <the paths you wrote down>
+git status --porcelain    # empty again
 ```
 
-Never `git checkout .`, never `git add -A`, never a bare `git stash pop` you did not push. Then run the check again and require it to pass. **Both halves are the evidence.** A check that goes red on a mutation but stays red after restore is stuck, not working, and only the second run distinguishes those.
+If the break created a file, remove that file by its path. Never use `git checkout .`, `git clean`, `git add -A`, or a bare `git stash pop`. Then run the check again, and it must pass. A check that stays red is stuck, not working.
 
-If restore fails or the tree is not clean afterwards, say so immediately and prominently, name the paths, and stop. Do not continue to step 5 with an unrestored tree.
+**If the tree is not clean afterwards, say so at once, name the paths, and stop.**
 
-## 5. Run the near-miss
+## 5. Try a near miss
 
-This is the step the obvious version of the procedure omits, and the one this repo keeps needing.
+A loose match (a bare name, a prefix, or part of a word) catches the obvious break, and also accepts what only resembles the subject. Steps 2 to 4 never show that. So supply something that is close, but wrong. **The check must reject it.**
 
-A check can go red correctly on a blatant break and still pass on a coincidence. Its matching may be loose — an unanchored substring, a bare name, a prefix — so it accepts something that merely *resembles* the subject. Steps 2–4 will never reveal that, because they only ever feed it a genuine violation.
+| The check | Supply | What slipped through before |
+|---|---|---|
+| looks for a name | a longer word that contains it | "drainable" counted as documentation for `drain` |
+| matches a tag or a key | one with the same start | `skill-candidates-meta` matched `skill-candidate` |
+| counts | an item that is no member | `ci` matched "de**ci**sion": 112 notes in place of 9 |
+| reads a version or a time | one that never changes | a constant passed as a version |
 
-So feed it a **near-miss**: something that resembles the subject closely enough to fool a loose match, but is not the thing. The check must **reject** it.
+Restore as in step 4.
 
-Concrete shapes, all drawn from real defects here:
-
-- The check greps a name — supply a longer word containing it. `drain` was "documented" by *drainable* in an unrelated table row.
-- The check matches a tag or key — supply one with the same prefix. A note tagged `skill-candidates-meta` satisfied a query looking for `skill-candidate`.
-- The check counts or enumerates — supply an item that inflates the count without being a member. `ci` matched inside "de**ci**sion" and "spe**ci**fic", returning 112 of 117 notes against 9 real ones.
-- The check reads a version or a timestamp — supply one that never changes; a version that never changes is not a version.
-
-Restore afterwards exactly as in step 4.
-
-## 6. Report the evidence, not the conclusion
-
-Print what actually happened, so a reader can judge it without rerunning:
+## 6. Report the evidence
 
 ```
 check      <name / command>
-asserts    <the one-sentence property from §1>
+asserts    <the sentence from step 1>
 broke      <subject + paths mutated>
 RED        exit <n> — <the line naming the subject>
 restored   clean tree confirmed
 GREEN      exit 0
 near-miss  <what was supplied> — <rejected | ACCEPTED, which is a defect>
-verdict    the check can fail, and fails for the right reason
+verdict    <what the runs show>
 ```
 
-"It passed" is not a report. The two exit statuses and the red message are the evidence; the verdict is an inference from them and is worth less than they are.
-
-## Rules
-
-- **Break the subject, never the assertion.** Editing the check to make it fail proves nothing about the check.
-- **A clean tree is a precondition, not a preference.** Restore discards; with uncommitted work in the way, restoring correctly and clobbering silently are the same command.
-- **Restore by explicit path, and confirm the tree is clean afterwards.** Never `git add -A`, never `git checkout .`.
-- **Never tune the mutation until the check goes red.** That fits the check to your test rather than to its subject, and it manufactures the green you were trying to earn.
-- **A green with no red before it is not a result.** Report it as unproven rather than as passing.
+The two exit statuses and the red message are the evidence. **A green with no red before it is unproven,** so never report it as a pass.

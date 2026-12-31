@@ -1,11 +1,13 @@
-# propose — worked examples for a defect report
+# Two defect reports that went wrong
 
-Read from `SKILL.md` §1b when the two rules there need their history. Everything below is the reasoning that produced those rules, kept here so the body carries the rules and this file carries why.
+`SKILL.md` step 3 has the rules. These are the cases behind two of them.
 
-## The observation is evidence; the prescription is a hypothesis
+## The observation was right, and the fix was wrong
 
-- **Separate what you OBSERVED from what you PROPOSE.** The observation is evidence; the fix is a hypothesis, and a reporter's hypothesis can be wrong while the bug is entirely real. A worked example from this engine's own history: a report correctly identified that a lost terminator line dropped the last item, and prescribed treating the missing terminator as an integrity failure — which would have *rejected a payload whose hash matched*, forcing another paste over exactly the lossy channel the tool exists to survive. The defect was real; the prescription would have made it worse. Report the first with confidence, offer the second loosely.
+A report said that a lost last line made a tool drop the final item. That was true. It proposed to treat the missing line as damage, and to refuse the whole text. But the hash of that text matched, so the fix would have refused good data, and asked for another paste over the same channel that loses lines. **Report what you saw with confidence, and offer the fix loosely.**
 
-## Read your own Expected against your own suggested fix
+## The fix could not produce the Expected
 
-- **Then read your own Expected against your own suggested fix, before you send it.** They are separate fields, so nothing in the block makes you compare them — and the most common way an Expected goes wrong is that the fix written beside it cannot produce it. Ask it directly: *if engine-dev did exactly what I suggested, would I get exactly what I wrote under Expected?* If the answer is no, say so and say which of the two you would keep. **When a precedent supplies your Expected, cite the behaviour that earns the output, not the output itself.** A sibling tool's printed line is normally the only part of it you ever see — you run the tools, you do not read their internals — so "cite a precedent" and "quote what the precedent prints" feel identical from your chair, and only the second one can specify something unreachable. This engine's own `lint-announce-resolved-vault` turned on exactly that: the report quoted a sibling's unprompted announcement as the output wanted, but that sibling can print its line only because it RETARGETS, so the stated fix — announce, as the sibling does — could not produce the stated Expected. Intake declined the prescription and shipped the retarget that does produce it; the observation was confirmed in full, and the round trip was the only cost.
+A report quoted a line that a sibling tool prints by itself, and wanted the same line here. The proposed fix was to print it, "as the sibling does". But the sibling can say it only because it switches to another vault first. Printing alone could never have made the line true. The engine shipped the switch, and the report took an extra round.
+
+**A tool's output is all that you see of it from outside,** so quoting it feels like citing a precedent. Name what the tool does to earn the line, and check that your fix does that too.
