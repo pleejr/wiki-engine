@@ -7,7 +7,7 @@ All notable changes to the wiki-engine. Versioned with [SemVer](https://semver.o
 ## [Unreleased]
 
 ### Tests
-- A new CI step proves that `lint-docs.sh` refuses a workflow file over 512000 bytes, at the byte. The check now reads `.yaml` files too, and the script's header lists all 14 checks.
+- A new CI step proves that `lint-docs.sh` refuses a workflow file over 512000 bytes, at the byte. The check now reads `.yaml` files too, and the script's header lists all 14 checks. No release: only CI and the engine's own maintenance skills run this script.
 
 ## [3.14.0] — 2026-12-31
 

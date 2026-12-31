@@ -9,7 +9,7 @@ set -e
 fail=0
 T="$RUNNER_TEMP/wfsize"; rm -rf "$T"; mkdir -p "$T"
 git archive HEAD | tar -x -C "$T"
-cp bin/lint-docs.sh "$T/bin/lint-docs.sh"
+cp -R bin/. "$T/bin/"   # the working copy, so that it tests an edit before the commit too
 W="$T/.github/workflows"
 
 # A file of exactly $2 bytes that is one YAML comment.
